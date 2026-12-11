@@ -23,6 +23,9 @@ public struct ScoredFace: Sendable {
         return min(1, open * 0.65 + wide * 0.35 + open * wide * 0.3)
     }
 
+    /// Laughing or grinning along, and big enough to read in an ad.
+    public var joining: Bool { laugh >= FaceScorer.joinFrom && size >= 0.04 }
+
     /// Laugh, weighted by how big and how clean the face is.
     public var worth: Double {
         let big = FaceScorer.ramp(size, from: 0.03, to: 0.25)
@@ -36,22 +39,47 @@ public struct ScoredShot: Sendable {
 
     public init(faces: [ScoredFace]) { self.faces = faces }
 
-    /// Faces that read as laughing.
-    public var laughing: Int { faces.filter { $0.laugh >= 0.5 }.count }
+    /// Faces that read as laughing along.
+    public var laughing: Int { faces.filter(\.joining).count }
 
-    /// The best faces carry the photo; a crowd behind them adds a little.
-    public var score: Double {
-        let ranked = faces.map(\.worth).sorted(by: >)
-        var total = 0.0
-        for (i, w) in ranked.prefix(6).enumerated() { total += w / Double(i + 1) }
-        return total
+    public var score: Double { score(fresh: nil) }
+
+    /// The ads that work show several people laughing together with the room
+    /// behind them. So: the four best faces carry the photo, two or more
+    /// laughing together lift it, and a frame with hardly anyone in it loses.
+    /// `fresh` holds one number per face, 1 or less: how new that person is
+    /// to the show's photos (see `Variety`).
+    public func score(fresh: [Double]?) -> Double {
+        let ranked = worths(fresh: fresh).sorted(by: >)
+        var base = 0.0
+        for (w, weight) in zip(ranked, Self.weights) { base += w * weight }
+        let together = laughing >= 3 ? 1.3 : (laughing == 2 ? 1.15 : 1.0)
+        return base * together * Self.crowd[min(faces.count, Self.crowd.count - 1)]
     }
+
+    /// Each face's worth, faded for people the show already has photos of.
+    public func worths(fresh: [Double]?) -> [Double] {
+        faces.enumerated().map { i, face in face.worth * (fresh.map { i < $0.count ? $0[i] : 1 } ?? 1) }
+    }
+
+    /// The faces a crop should be about: up to two, laughing, best first.
+    public func stars(fresh: [Double]?) -> [Int] {
+        let worth = worths(fresh: fresh)
+        return faces.indices.filter { faces[$0].joining }.sorted { worth[$0] > worth[$1] }.prefix(2).map { $0 }
+    }
+
+    static let weights = [1.0, 0.8, 0.6, 0.4]
+    /// By number of faces in the frame: none, one, two, three, four or more.
+    static let crowd = [0.6, 0.7, 0.8, 0.9, 1.0]
 }
 
 public enum FaceScorer {
     // Ramps set from the gallery photos, see ISA Decisions.
     static let openFrom = 0.08, openTo = 0.45
     static let smileFrom = 0.28, smileTo = 0.45
+    /// Laugh level from which a face counts as laughing along. Set by eye on
+    /// eight ad pictures: at 0.5 clear grins on small faces were missed.
+    static let joinFrom = 0.3
 
     static func ramp(_ x: Double, from: Double, to: Double) -> Double {
         guard to > from else { return 0 }

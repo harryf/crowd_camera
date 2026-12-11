@@ -11,16 +11,20 @@ public struct RoomSound: Equatable, Sendable {
     public var cheer: Double
     /// Confidence that somebody is speaking, 0 to 1.
     public var speech: Double
+    /// Strongest of the music classes, 0 to 1.
+    public var music: Double
 
-    public init(time: Double, laugh: Double, cheer: Double, speech: Double) {
+    public init(time: Double, laugh: Double, cheer: Double, speech: Double, music: Double = 0) {
         self.time = time
         self.laugh = laugh
         self.cheer = cheer
         self.speech = speech
+        self.music = music
     }
 
     public static let laughClasses = ["laughter", "belly_laugh", "giggling", "chuckle_chortle", "snicker"]
     public static let cheerClasses = ["applause", "cheering", "clapping"]
+    public static let musicClasses = ["music", "singing"]
 
     /// Builds a reading from the classifier's label to confidence table.
     public init(time: Double, confidences: [String: Double]) {
@@ -28,7 +32,8 @@ public struct RoomSound: Equatable, Sendable {
         self.init(time: time,
                   laugh: best(Self.laughClasses),
                   cheer: best(Self.cheerClasses),
-                  speech: confidences["speech"] ?? 0)
+                  speech: confidences["speech"] ?? 0,
+                  music: best(Self.musicClasses))
     }
 
     /// The single number the trigger watches. Laughter counts in full;

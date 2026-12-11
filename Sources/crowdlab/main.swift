@@ -10,12 +10,15 @@ import SoundAnalysis
 
 final class Collector: NSObject, SNResultsObserving {
     var rows: [RoomSound] = []
+    /// The two strongest labels of each reading, for looking at what else is in the room.
+    var tops: [String] = []
     var failure: Error?
     func request(_ request: SNRequest, didProduce result: SNResult) {
         guard let r = result as? SNClassificationResult else { return }
         var table: [String: Double] = [:]
         for c in r.classifications { table[c.identifier] = c.confidence }
         rows.append(RoomSound(time: r.timeRange.start.seconds, confidences: table))
+        tops.append(r.classifications.prefix(3).map { "\($0.identifier):\(Int(($0.confidence * 100).rounded()))" }.joined(separator: " "))
     }
     func request(_ request: SNRequest, didFailWithError error: Error) { failure = error }
 }
@@ -39,8 +42,8 @@ func listen(_ args: [String]) throws {
     if let failure = collector.failure { throw failure }
 
     if let csv = value("--csv", in: args) {
-        let lines = ["time,laugh,cheer,speech"] + collector.rows.map {
-            String(format: "%.2f,%.3f,%.3f,%.3f", $0.time, $0.laugh, $0.cheer, $0.speech)
+        let lines = ["time,laugh,cheer,speech,music,top"] + zip(collector.rows, collector.tops).map { row, top in
+            String(format: "%.2f,%.3f,%.3f,%.3f,%.3f,", row.time, row.laugh, row.cheer, row.speech, row.music) + top
         }
         try lines.joined(separator: "\n").write(toFile: csv, atomically: true, encoding: .utf8)
     }
@@ -119,9 +122,11 @@ func look(_ args: [String]) throws {
 
 func auto(_ args: [String]) throws {
     guard let path = args.first else { throw LabError.usage("auto <csv from listen>") }
-    let rows = try String(contentsOfFile: path, encoding: .utf8).split(separator: "\n").dropFirst().map { line -> RoomSound in
-        let f = line.split(separator: ",").map { Double($0)! }
-        return RoomSound(time: f[0], laugh: f[1] * (Double(value("--scale", in: args) ?? "") ?? 1), cheer: f[2], speech: f[3])
+    let scale = Double(value("--scale", in: args) ?? "") ?? 1
+    let rows = try readings(path).map { row -> RoomSound in
+        var row = row
+        row.laugh *= scale
+        return row
     }
     var level = AutoLevel(), trigger = LaughTrigger(), fixed = LaughTrigger()
     var autoCount = 0, fixedCount = 0, lines: [String] = [], next = 0.0
@@ -135,6 +140,54 @@ func auto(_ args: [String]) throws {
     print("line every 5 min: " + lines.joined(separator: "  "))
 }
 
+/// Reads a csv written by `listen`. Older files have no music column.
+func readings(_ path: String) throws -> [RoomSound] {
+    try String(contentsOfFile: path, encoding: .utf8).split(separator: "\n").dropFirst().map { line in
+        let f = line.split(separator: ",", omittingEmptySubsequences: false)
+        func n(_ i: Int) -> Double { i < f.count ? Double(f[i]) ?? 0 : 0 }
+        return RoomSound(time: n(0), laugh: n(1), cheer: n(2), speech: n(3), music: n(4))
+    }
+}
+
+/// Replays the app's listening over csv files: automatic line, music gate.
+func replay(_ args: [String]) throws {
+    let files = args.filter { $0.hasSuffix(".csv") }
+    guard !files.isEmpty else { throw LabError.usage("replay <csv from listen>... [--quiet] [--memory 4] [--music 0.6] [--speech 0.3]") }
+    var total = 0, totalBlocked = 0, totalLate = 0, musicSeconds = 0.0, seconds = 0.0
+    for path in files {
+        let rows = try readings(path)
+        var gate = MusicGate(memory: Double(value("--memory", in: args) ?? "") ?? 8,
+                             musicOn: Double(value("--music", in: args) ?? "") ?? 0.7,
+                             speechOn: Double(value("--speech", in: args) ?? "") ?? 0.2,
+                             talk: Double(value("--talk", in: args) ?? "") ?? 0.45,
+                             longestHold: Double(value("--hold", in: args) ?? "") ?? 20)
+        var level = AutoLevel(), open = LaughTrigger(), gated = LaughTrigger()
+        var laughs = 0, blocked: [String] = [], gatedLaughs = 0, before = 0.0, late = 0
+        for row in rows {
+            let playing = gate.feed(row)
+            if playing { musicSeconds += row.time - before }
+            before = row.time
+            // As in the app: music does not teach the line.
+            let line = playing ? level.line : level.feed(row)
+            open.on = line; gated.on = line
+            for case .started in open.feed(row) {
+                laughs += 1
+                if playing { blocked.append(clock(row.time)); if row.time > 120 { late += 1 } }
+            }
+            for case .started in gated.feed(row, blocked: playing) { gatedLaughs += 1 }
+        }
+        seconds += rows.last?.time ?? 0
+        total += laughs; totalBlocked += laughs - gatedLaughs; totalLate += late
+        if !args.contains("--quiet") || laughs != gatedLaughs {
+            let name = URL(fileURLWithPath: path).deletingPathExtension().lastPathComponent
+            var seen = Set<String>()
+            let at = blocked.filter { seen.insert($0).inserted }.prefix(12).joined(separator: " ")
+            print("\(name): \(laughs) laughs, \(gatedLaughs) with the music gate" + (at.isEmpty ? "" : "  held back at \(at)"))
+        }
+    }
+    print("\(files.count) files, \(Int(seconds / 60)) min: \(total) laughs, \(total - totalBlocked) with the music gate (\(totalBlocked) held back, about \(totalLate) of them after the first two minutes); music or its tail for \(Int(musicSeconds)) s")
+}
+
 enum LabError: Error { case usage(String) }
 
 let arguments = Array(CommandLine.arguments.dropFirst())
@@ -144,7 +197,8 @@ do {
     case "faces": try faces(Array(arguments.dropFirst()))
     case "look": try look(Array(arguments.dropFirst()))
     case "auto": try auto(Array(arguments.dropFirst()))
-    default: throw LabError.usage("listen <audio file> | faces <image>...")
+    case "replay": try replay(Array(arguments.dropFirst()))
+    default: throw LabError.usage("listen <audio> | replay <csv>... | auto <csv> | faces <image>... | look <photo> --out <file>")
     }
 } catch LabError.usage(let text) {
     FileHandle.standardError.write("usage: crowdlab \(text)\n".data(using: .utf8)!)

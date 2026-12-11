@@ -1,12 +1,12 @@
 ---
 phase: climbing
-progress: 24/40
+progress: 33/52
 task: iPhone app photographing the laughing audience at shows
 slug: crowd-camera
 project: crowd-camera
 started: 2026-12-11T11:45:00+01:00
-updated: 2026-12-11T13:40:00+01:00
-iteration: 2
+updated: 2026-12-11T14:40:00+01:00
+iteration: 3
 ---
 
 ## Problem
@@ -80,6 +80,18 @@ Choosing, cropping or captioning photos for ads (the bank tools do that). Import
 - [x] C36: `CLAUDE.md` tells a new session the layout, commands, rules and state.
 - [x] C37: The repo is public at github.com/harryf/crowd_camera with main pushed.
 - [x] C38: https://harryf.github.io/crowd_camera/ explains the app and each algorithm, names the iOS frameworks, says what to tune, and every code link resolves.
+- [x] C39: The lab replays the listener (automatic line, music gate) over Harry's phone recordings since October 2025 and reports laughs per recording. Probe: `crowdlab replay lab-out/corpus/*.csv`.
+- [x] C40: No laugh starts during walk-on or break music, nor after it until somebody talks. Probe: replay over the recordings, test `realWalkOnMusicIsHeldBackAndTheSetIsNot`.
+- [x] C41: The music gate costs under 1% of the laughs outside music. Probe: replay, held back after the first two minutes.
+- [x] C42: Glass clinks and door slams set the camera off no more often than chance. Probe: label counts over the recordings.
+- [x] C43: The photo score prefers two or more people laughing together with the room behind them over one face alone. Probe: tests `GroupScoreTests`; `crowdlab faces` on ad pictures.
+- [x] C44: Faces in the same spot get the same seat number across photos and across a change of zoom; neighbours do not. Probe: tests `SeatsTests`.
+- [x] C45: Each further photo starring the same seats counts for less when picking from a burst and when weeding to the limit. Probe: tests `VarietyTests`.
+- [x] C46: Version 0.3.0 compiles for the iPhone with no warnings from our code. Probe: xcodebuild.
+- [ ] C47: At a real show the screen says "Music, waiting" during walk-on and break music, and photos start again when the host talks. Probe: Harry's eyes; `music` lines in log.jsonl.
+- [ ] C48: At a real show seat numbers follow the same people, and the kept photos are not mostly of one table. Probe: `stars` in the burst log against the photos; Harry's eyes (after: C47).
+- [ ] C49: Version 0.3.0 is on Harry's phone. Probe: `devicectl device info apps`.
+- [x] A3: Anti: no face recognition; nothing about who a person is leaves a show's folder, and inside it only seat numbers.
 
 ## Not yet specified
 
@@ -116,6 +128,12 @@ Choosing, cropping or captioning photos for ads (the bank tools do that). Import
 - 2026-12-11 Look tuned on gallery photos: first pass cropped too tight and brightened lit faces; now the lead face is about a seventh of the height, the crop is at least 60% of the photo, and faces between 0.26 and 0.45 brightness are left alone.
 - 2026-12-11 Photos has no tag field an app can write. Keywords and caption are written into the file (IPTC, TIFF); the Mac reads them, the iPhone Photos app may not show them.
 
+- 2026-12-11 round three (Harry: test against the jokebox recordings, no photos during music or jingles, fewer photos of the same person, two or more laughing does best in the ads). Recordings: 133 comedy sets since October 2025, 33 h, read from ~/Jokebox, readings kept in lab-out (ignored).
+- 2026-12-11 The classifier's music reading cannot gate on its own: it sits at 0.3 to 0.6 under a comedian on a microphone and reaches 0.8 in silent pauses. The gate uses 8 s averages, music at or over 0.7 with speech at or under 0.2, and holds after the music until speech averages 0.45 or 20 s pass. A first try (4 s, 0.6, 0.3) held back 67 laughs, about half real ones in silent bits; the chosen setting holds 34, 32 of them walk-on.
+- 2026-12-11 Other sounds: no gate built. In 33 h the fixed line fired 6,374 times; 34 had another label on top (sheep_bleat, gargling) with laughter second, which are laughs. Glass clinks 2 of 23 and door slams 34 of 207 followed by a laugh, at or under the chance rate of about 16%. Cough and sneeze labels sit near laughs more often (23%, 27%); without ears on the audio it is not known whether those are laughs under another name.
+- 2026-12-11 Ads: 90 days of results read with meta-insights (read only), 26 ads with 40 or more landing page views. By eye the cheapest show three or more laughing with the room behind, the dearest one or two close faces. No face measure of ours predicts cost; faces in frame leans the right way (rho 0.29). Score changed on Harry's rule and the eye check, not on a proven fit. Figures stay out of the public repo.
+- 2026-12-11 Same person: no public face recognition on iOS, and none wanted. The phone stands still, so seat position is identity. A photo's stars are its up to two best laughing faces; each kept photo fades its stars by 1/(1 + 0.35 n), not under 0.4. Faded worth is what is stored per face, so the crop follows fresh faces.
+
 ## Verification
 
 - C1: swift script, 303 labels incl. laughter, giggling, belly_laugh, applause, cheering.
@@ -134,6 +152,10 @@ Choosing, cropping or captioning photos for ads (the bank tools do that). Import
 - C24: xcodebuild BUILD SUCCEEDED; devicectl lists Crowd Camera 0.2.0 (2).
 - A2: rg deleteAssets: one call, in PhotoAlbum.remove, which iOS confirms.
 - C36 to C38: `gh repo view`: PUBLIC, main; live page read in Chrome at 1280 px and in 390 px frames, no sideways scroll, no console errors; 25 code links return 200.
+
+- C39 to C42: `crowdlab replay lab-out/corpus/*.csv --quiet`: 133 files, 1969 min, 4933 laughs, 4899 with the gate, 34 held back, 2 after the first two minutes; label counts by a scratch script.
+- C43 to C45, A3: `scripts/test.sh`, 56 tests in 12 suites passed; `crowdlab faces` on nine ad pictures: two of the dearest (C25, W12) score lowest at 0.23 and 0.24, the rest 0.46 to 1.10; the dearest of all (C19, two big laughing faces alone) still scores 0.61; `rg -i 'recogni|faceprint|featureprint' Sources App` finds only the comment that says there is none.
+- C46: xcodebuild Debug iphoneos BUILD SUCCEEDED, one warning (Apple's metadata tool).
 
 ## Remaining Work
 

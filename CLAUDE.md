@@ -28,9 +28,10 @@ Harry has no paid Apple developer account. The app is signed with his free Apple
 ## Commands
 
 ```sh
-scripts/test.sh                                   # tests (34)
+scripts/test.sh                                   # tests (56)
 swift run crowdlab listen <audio> --csv out.csv   # laughs the phone would hear
 swift run crowdlab auto out.csv [--scale 0.6]     # replay the automatic level
+swift run crowdlab replay lab-out/corpus/*.csv --quiet   # automatic level and music gate over many recordings
 swift run crowdlab faces <photo>... --detail      # score photos
 swift run crowdlab look <photo> --out x.jpg       # finish a photo (crop, look, labels)
 scripts/install.sh                                # build, sign, install on the plugged in iPhone
@@ -55,14 +56,22 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcodebuild \
 - No Team ID, device id or email in the repo. `install.sh` reads the team from Xcode's settings; `Local.xcconfig` (ignored) can override.
 - The repo is public. `lab-out/` and audience photos stay out of it.
 - When an algorithm or a default changes, change `docs/index.html` in the same commit.
+- No face recognition and nothing stored about who a person is. People are told apart by seat position inside one show only.
+- Ad spend and cost figures from the Meta readouts stay out of this repo and its page. Say which way a result points, not the money.
 - No em dashes anywhere. Short sentences, plain words.
 
 ## What I can and cannot verify
 
 I can run the tests, the lab, an iOS compile, an install and a launch (`xcrun devicectl`). I cannot see the phone's screen or hear the room. Anything about screens, permissions, capture, rotation or battery is Harry's to confirm; say so and keep the claim open in `ISA.md`.
 
+## Test material on Harry's Mac
+
+- `~/Jokebox/audio` with `~/Jokebox/jokebox.db` (project `~/Code/personal/jokebox`): his own sets recorded on the phone by the stage. Since October 2025 they are from the iPhone 15 Pro Max: 133 comedy recordings, 33 hours. Read only. To rebuild the lab copy: list `id` and `audio_path` of `sets` where `kind='comedy'` and `date>='2025-10-01'`, run `crowdlab listen <audio> --csv lab-out/corpus/<id>.csv` on each (about 2.5 minutes with 8 at a time), then `crowdlab replay`.
+- Nobody has marked the true laughs in those recordings. They show how a change behaves, not how right it is.
+- Ad results: `bun script/meta-insights.ts --days 90` in `~/Code/personal/inyourfacecomedy` (read only) writes `script/meta-out/insights-<date>.json`; ad pictures are in `meta-ads/creative/bank/<set>/<id>-post.png`, their photos named in `meta-ads/bank/*.yml`.
+
 ## State on 11 December 2026
 
-Version 0.2.0 is installed on Harry's iPhone 15 Pro Max. Version 0.1.0 (fixed level, direct save to Photos) worked in a living room test. Nothing of 0.2.0 has been tried yet: `ISA.md` claims C25 to C35 list what to check. No real show has been shot.
+Version 0.3.0 is built (music gate, group score, seats). Version 0.2.0 is the last one Harry has on the phone unless `ISA.md` C49 is closed; nothing of 0.2.0 or 0.3.0 has been tried at a show: `ISA.md` claims C25 to C35, C47 and C48 list what to check. Version 0.1.0 (fixed level, direct save to Photos) worked in a living room test. No real show has been shot.
 
 After the first show, tune from the show's folder in the Files app (On My iPhone, Crowd Camera): `log.jsonl` has every laugh, burst score, light and battery reading; `room-N.m4a` is the room sound and can be fed to `crowdlab listen`.

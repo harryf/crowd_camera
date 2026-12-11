@@ -61,10 +61,14 @@ public struct PhotoRecord: Codable, Identifiable, Sendable, Equatable {
     public var faces: [FaceBox]
     /// The show's look unless this photo has its own.
     public var look: Look?
+    /// Seats of the people the photo is about, lead first. Nil in shows
+    /// from before seats.
+    public var stars: [Int]?
 
-    public init(id: String, laugh: Int, taken: Date, score: Double, laughing: Int, faces: [FaceBox], look: Look? = nil) {
+    public init(id: String, laugh: Int, taken: Date, score: Double, laughing: Int, faces: [FaceBox],
+                look: Look? = nil, stars: [Int]? = nil) {
         self.id = id; self.laugh = laugh; self.taken = taken; self.score = score
-        self.laughing = laughing; self.faces = faces; self.look = look
+        self.laughing = laughing; self.faces = faces; self.look = look; self.stars = stars
     }
 
     public var byHand: Bool { laugh == 0 }
@@ -103,13 +107,24 @@ public struct ShowRecord: Codable, Identifiable, Sendable, Equatable {
 
 /// Keeps a show inside its photo allowance.
 public enum Budget {
-    /// Ids to delete so that at most `limit` photos stay: weakest first,
-    /// never a photo taken by hand.
+    /// Ids to delete so that at most `limit` photos stay: the ones worth
+    /// least to the set first (see `Variety`), never a photo taken by hand.
     public static func over(_ photos: [PhotoRecord], limit: Int) -> [String] {
-        let extra = photos.count - limit
+        var extra = photos.count - limit
         guard extra > 0 else { return [] }
-        return photos.filter { !$0.byHand }
-            .sorted { $0.score == $1.score ? $0.taken < $1.taken : $0.score < $1.score }
-            .prefix(extra).map(\.id)
+        // One at a time: taking a photo away changes what the rest are worth.
+        var left = photos
+        var gone: [String] = []
+        while extra > 0 {
+            let values = Variety.values(left)
+            guard let weakest = left.filter({ !$0.byHand }).min(by: {
+                let a = values[$0.id] ?? $0.score, b = values[$1.id] ?? $1.score
+                return a == b ? $0.taken < $1.taken : a < b
+            }) else { break }
+            gone.append(weakest.id)
+            left.removeAll { $0.id == weakest.id }
+            extra -= 1
+        }
+        return gone
     }
 }

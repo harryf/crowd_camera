@@ -77,9 +77,11 @@
     <li><a href="#listen">Hearing the room</a></li>
     <li><a href="#trigger">Deciding it is a laugh</a></li>
     <li><a href="#auto">Learning the room</a></li>
+    <li><a href="#music">Music and other sounds</a></li>
     <li><a href="#camera">The camera and the burst</a></li>
     <li><a href="#framing">Zooming to the crowd</a></li>
     <li><a href="#faces">Scoring faces</a></li>
+    <li><a href="#people">Not the same people every time</a></li>
     <li><a href="#keep">Which photos stay</a></li>
     <li><a href="#look">The look after the show</a></li>
     <li><a href="#out">Photos, labels, AirDrop</a></li>
@@ -126,7 +128,7 @@
 <h2 id="listen">Hearing the room</h2>
 <div class="meta"><span><b>Frameworks:</b> AVFAudio (<code>AVAudioEngine</code>, <code>AVAudioSession</code>), SoundAnalysis</span><span><b>Code:</b> <a href="https://github.com/harryf/crowd_camera/blob/main/App/Listener.swift">App/Listener.swift</a>, <a href="https://github.com/harryf/crowd_camera/blob/main/Sources/CrowdCore/LaughScore.swift">CrowdCore/LaughScore.swift</a></span></div>
 <p>A tap on the engine's input node hands microphone buffers to an <code>SNAudioStreamAnalyzer</code>. The analyzer runs Apple's built-in sound classifier (<code>SNClassifySoundRequest</code>, classifier <code>.version1</code>), which knows about 300 sounds. No model was trained for this app. Among its labels are <code>laughter</code>, <code>belly_laugh</code>, <code>giggling</code>, <code>applause</code>, <code>cheering</code>, <code>clapping</code> and <code>speech</code>.</p>
-<p>The classifier looks at a window of one second and the windows overlap by 75%, so a result arrives every quarter second. Each result is reduced to a <code>RoomSound</code>: the strongest laugh label, the strongest cheer label, and speech. One number comes out of that:</p>
+<p>The classifier looks at a window of one second and the windows overlap by 75%, so a result arrives every quarter second. Each result is reduced to a <code>RoomSound</code>: the strongest laugh label, the strongest cheer label, speech, and music. One number comes out of that:</p>
 <pre><code>reaction = max(laugh, cheer × 0.7)</code></pre>
 <p>Applause counts for less because clapping faces are plainer than laughing ones.</p>
 <p>The audio session uses category <code>.record</code> with mode <code>.measurement</code>, which switches off the phone's voice processing so the classifier hears the room as it is. The same tap can write the room sound to a small AAC file per show, for tuning later.</p>
@@ -134,6 +136,7 @@
 <p>An earlier experiment found laughs by loudness against a rolling baseline. That works on a camera at the back of the room. By the stage the comedian's voice through the PA is the loudest thing, and loudness alone fires on punchlines shouted into the mic. The classifier tells laughter from speech at the same volume.</p>
 <h3>Checked against</h3>
 <p>A 41 minute set recorded on a phone at a real show. The listener found 79 laughs. They line up with the comedian's own notes of where a heckle exchange got its laughs, and there are none in a stretch he marked as quiet setup.</p>
+<p>Then 133 recordings from the same phone, made by the stage at shows between October 2025 and November 2026: 33 hours in all. With the automatic line the listener hears 4,933 laughs there, about 2.5 a minute. There is no hand-marked truth for these, so this shows how the listener behaves on real rooms, not how often it is right.</p>
 <h3>What to adjust</h3>
 <ul>
   <li><code>ListenSettings.windowSeconds</code> (1.0). A half second window reacts sooner but found 61 laughs instead of 79 on the same recording, with lower confidence. One second stays unless latency proves to be the problem.</li>
@@ -176,6 +179,35 @@
   <li><code>share</code> (0.06) is the main dial for how many photos a show gives. Lower means fewer, stronger laughs.</li>
   <li><code>memory</code> (600 s). Shorter follows the room faster but lets one quiet act drag the line down.</li>
   <li><code>floor</code> (0.30), if a very quiet room still gives photos of nobody laughing.</li>
+</ul>
+
+<h2 id="music">Music and other sounds</h2>
+<div class="meta"><span><b>Frameworks:</b> SoundAnalysis for the readings; the gate is plain Swift</span><span><b>Code:</b> <a href="https://github.com/harryf/crowd_camera/blob/main/Sources/CrowdCore/MusicGate.swift">CrowdCore/MusicGate.swift</a>, <a href="https://github.com/harryf/crowd_camera/blob/main/Sources/CrowdCore/LaughTrigger.swift">CrowdCore/LaughTrigger.swift</a> (<code>blocked</code>)</span></div>
+<p>Shows have walk-on music, a jingle when a comedian comes on, and music in the break. Nobody wants photos of those minutes. The classifier has a <code>music</code> label, but it cannot be used as it stands: with a comedian on a microphone it reads 0.3 to 0.6 all night, and in a silent pause it climbs to 0.8 for a few seconds. Real music looks different in one way. It reads high while <code>speech</code> reads low, and it stays like that.</p>
+<p><code>MusicGate</code> keeps slow averages of both readings (about 8 seconds) and has three rules:</p>
+<div class="tablewrap"><table>
+  <tr><th>Rule</th><th>Default</th></tr>
+  <tr><td>Music starts when average music is at or over, while average speech is at or under</td><td class="num">0.7, 0.2</td></tr>
+  <tr><td>Music is over when average music falls under, or average speech climbs over</td><td class="num">0.5, 0.4</td></tr>
+  <tr><td>After music, laughs stay held until average speech reaches, or at most for</td><td class="num">0.45, 20 s</td></tr>
+</table></div>
+<p>The third rule is for the walk-on. When the host comes out, the crowd claps over the music, the music reading drops and the applause would start a burst. Waiting until somebody talks keeps that out. While the gate holds, <code>LaughTrigger</code> starts no laugh (a laugh already running ends normally), the automatic line stops learning, and the screen says "Music, waiting".</p>
+<h3>Checked against</h3>
+<p>The 133 recordings. Many open with 20 to 45 seconds of walk-on music.</p>
+<div class="tablewrap"><table>
+  <tr><th>Replay over 33 hours</th><th class="num">Laughs</th></tr>
+  <tr><td>Without the gate</td><td class="num">4,933</td></tr>
+  <tr><td>With the gate</td><td class="num">4,899</td></tr>
+  <tr><td>Held back in the first two minutes of a recording (walk-on)</td><td class="num">32</td></tr>
+  <tr><td>Held back later</td><td class="num">2</td></tr>
+</table></div>
+<p>The two later ones are in one set, in a long silent stretch, and are probably real laughs lost. A looser first try (music 0.6, speech 0.3, 4 s) held back 67, about half of them real laughs in silent bits; that is why the gate is slow and strict.</p>
+<p>Other sounds were counted too, at the fixed line (6,374 laughs). In 34 of them the classifier's strongest label was something else, such as <code>sheep_bleat</code>, <code>gargling</code> or <code>lion_roar</code>, with laughter right behind it: those are laughs under a funny name. Glass clinks (23) and door slams (207) were followed by a laugh no more often than any random moment. No glass was heard breaking in the 33 hours, so that case is untested.</p>
+<h3>What to adjust</h3>
+<ul>
+  <li>A jingle shorter than about 8 seconds does not close the gate. If jingle applause gives unwanted photos, shorten <code>memory</code>, and replay the recordings to see what it costs.</li>
+  <li><code>talk</code> and <code>longestHold</code>, if photos start too late after the music.</li>
+  <li>Each show's log has <code>music</code> and <code>music_over</code> lines with the two averages.</li>
 </ul>
 
 <h2 id="camera">The camera and the burst</h2>
@@ -225,10 +257,14 @@ laugh = min(1, 0.65·open + 0.35·wide + 0.3·open·wide)
 worth = laugh × (0.35 + 0.65·ramp(face height, 3% → 25% of the photo))
               × (0.5 + 0.5·capture quality)
 
-photo score = worth₁ + worth₂/2 + worth₃/3 + … (the six best faces)</code></pre>
-<p>A face counts as laughing from <code>laugh</code> 0.5. Capture quality is Apple's own number for how sharp, lit and frontal a face is. The falling weights in the photo score mean one big laughing face carries a photo, and a laughing crowd behind it adds a little.</p>
+photo score = (worth₁ + 0.8·worth₂ + 0.6·worth₃ + 0.4·worth₄)
+              × together   (1.3 for three or more laughing, 1.15 for two, else 1)
+              × room       (0.7 for one face in the frame, 0.8 for two, 0.9 for three, 1 for more)</code></pre>
+<p>A face counts as laughing along from <code>laugh</code> 0.3, if it is at least 4% of the photo's height. Capture quality is Apple's own number for how sharp, lit and frontal a face is.</p>
+<p>The photo score is built for what the ads showed. In three months of the shows' own Meta ads, the cheapest ones per visitor show three or more people laughing together with the room behind them. The dearest show one or two faces close up. So a second and a third laughing face count for nearly as much as the first, a group gets a lift, and a frame with hardly anyone in it loses.</p>
 <h3>Checked against</h3>
 <p>Twelve audience photos from the website's gallery. In the ones checked by eye the visibly laughing face had the highest worth. The ramps were set from those photos.</p>
+<p>Then the pictures of 26 ads that had run long enough to compare. Looked at by eye, the pattern above holds. In numbers it is weak: over the 26, the only face measure that leans the right way is how many faces are in the picture (rank correlation 0.29 with click rate, too little to prove anything). The headline, the audience and the day differ from ad to ad, and the same photo costs different amounts in different ad sets. Of nine pictures checked with the new score, two of the dearest score lowest. The dearest of all, two big laughing faces with nobody behind them, still lands in the middle: the score does not yet see what is wrong with it. The "laughing along" line of 0.3 was set on eight of these pictures: at 0.5 clear grins on small faces were missed.</p>
 <div class="note">The score is good at ranking the frames of one laugh against each other, which is all it is used for. It is not a judge of whether a photo makes a good ad. A person still picks those.</div>
 <h3>What to adjust</h3>
 <ul>
@@ -236,12 +272,30 @@ photo score = worth₁ + worth₂/2 + worth₃/3 + … (the six best faces)</cod
   <li>Hands over mouths and heads thrown back score low, because the lips are hidden. Those are often the best laughs. A richer face model (MediaPipe blendshapes, or a small Core ML classifier trained on kept and rejected photos) is the next step if this matters.</li>
 </ul>
 
+<h2 id="people">Not the same people every time</h2>
+<div class="meta"><span><b>Frameworks:</b> none, plain Swift (positions come from Vision's face boxes)</span><span><b>Code:</b> <a href="https://github.com/harryf/crowd_camera/blob/main/Sources/CrowdCore/Seats.swift">CrowdCore/Seats.swift</a> (<code>Seats</code>, <code>Variety</code>), <a href="https://github.com/harryf/crowd_camera/blob/main/Sources/CrowdCore/BurstPicker.swift">CrowdCore/BurstPicker.swift</a></span></div>
+<p>One table that laughs at everything can fill a show's photos. The app does not recognise faces and stores nothing about who anybody is. It uses the fact that the phone stands still: a face in the same spot is the same person.</p>
+<ul>
+  <li><code>Seats</code> gives every face a seat number. A face belongs to a known seat when its centre is within 0.9 face heights of it and its size is within a factor of two; otherwise it gets a new seat. Seats follow people slowly as they shift. Positions are divided by the zoom, so seats survive the camera zooming in or out after a pause.</li>
+  <li>The faces a kept photo is about (up to two, laughing, best first) are its <b>stars</b>. Each time a seat stars in a kept photo, its face counts for less in the next ones: <code>fresh = max(0.4, 1 / (1 + 0.35 × photos it already stars in))</code>.</li>
+  <li>The photo score is worked out with every face's worth multiplied by its <code>fresh</code>. So in a burst, the frame where new people laugh beats one more frame of the regulars, and the crop goes to them, because the crop follows worth.</li>
+  <li>The second photo kept from the same laugh is chosen after the first one's stars have been counted, so it goes to other faces when there are any.</li>
+</ul>
+<h3>Checked against</h3>
+<p>Tests with made-up positions only: leaning, the order of faces flipping, a neighbour, a face behind, a change of zoom. It has not seen a real show. The burst log records the stars of every kept photo and the number of seats, so the first show will tell whether seats hold.</p>
+<h3>What to adjust</h3>
+<ul>
+  <li><code>reach</code> (0.9). Smaller if two neighbours get one seat; larger if one lively person gets several.</li>
+  <li><code>Variety.fade</code> (0.35) and <code>least</code> (0.4): how fast and how far a face fades.</li>
+  <li>If the phone is moved during the break, every seat is new afterwards. That only resets the counting.</li>
+</ul>
+
 <h2 id="keep">Which photos stay</h2>
 <div class="meta"><span><b>Frameworks:</b> Foundation</span><span><b>Code:</b> <a href="https://github.com/harryf/crowd_camera/blob/main/Sources/CrowdCore/BurstPicker.swift">CrowdCore/BurstPicker.swift</a>, <a href="https://github.com/harryf/crowd_camera/blob/main/Sources/CrowdCore/ShowRecord.swift">CrowdCore/ShowRecord.swift</a> (<code>Budget</code>), <a href="https://github.com/harryf/crowd_camera/blob/main/App/ShowStore.swift">App/ShowStore.swift</a></span></div>
 <p>Two filters, both simple:</p>
 <ul>
-  <li><code>BurstPicker</code> keeps the best 2 photos of a burst, and none that score under 0.12. A laugh with nobody visibly laughing leaves nothing.</li>
-  <li><code>Budget</code> holds a show to 150 photos. When a new photo takes the show over the limit, the weakest photo of the whole show is deleted. Photos taken by hand are never dropped.</li>
+  <li><code>BurstPicker</code> keeps the best 2 photos of a burst, and none that score under 0.12. A laugh with nobody visibly laughing leaves nothing. Scores here are the ones faded for people the show already has (previous section).</li>
+  <li><code>Budget</code> holds a show to 150 photos. When a new photo takes the show over the limit, the photo worth least to the set is deleted. A person's best photo counts in full, their second best is divided by 1.35, the third by 1.7, and so on, so the fifth photo of one table goes before the only photo of another. Photos taken by hand are never dropped.</li>
 </ul>
 <p>During a show the photos live in the app's own folder, not in the Photos library. iOS asks the user to confirm every delete from Photos, so weeding there mid-show cannot work. Each show is a folder in the app's Documents, visible in the Files app:</p>
 <pre><code>2026-12-11_2000/
@@ -290,9 +344,14 @@ photo score = worth₁ + worth₂/2 + worth₃/3 + … (the six best faces)</cod
   <tr><td>Photos catch the end of laughs</td><td><code>confirm</code>, then <code>windowSeconds</code></td><td>LaughTrigger.swift</td><td class="num">2, 1.0 s</td></tr>
   <tr><td>Bursts of one long laugh all look alike</td><td><code>rest</code>, <code>longest</code></td><td>LaughTrigger.swift</td><td class="num">4 s, 6 s</td></tr>
   <tr><td>Applause gives too many photos</td><td>cheer weight</td><td>LaughScore.swift</td><td class="num">0.7</td></tr>
+  <tr><td>Photos during music or walk-on applause</td><td><code>memory</code>, <code>musicOn</code>, <code>speechOn</code></td><td>MusicGate.swift</td><td class="num">8 s, 0.7, 0.2</td></tr>
+  <tr><td>Photos start late after the music</td><td><code>talk</code>, <code>longestHold</code></td><td>MusicGate.swift</td><td class="num">0.45, 20 s</td></tr>
   <tr><td>Blurred faces</td><td>shutter cap</td><td>Camera.swift (<code>tune</code>)</td><td class="num">1/60 s</td></tr>
   <tr><td>Too much grain</td><td>shutter cap, the other way</td><td>Camera.swift (<code>tune</code>)</td><td class="num">1/60 s</td></tr>
   <tr><td>Wrong photo kept from a burst</td><td>the two ramps</td><td>FaceScorer.swift</td><td class="num">0.08 to 0.45, 0.28 to 0.45</td></tr>
+  <tr><td>Single faces kept over groups, or the other way</td><td>face weights, <code>together</code>, <code>crowd</code></td><td>FaceScorer.swift (<code>ScoredShot</code>)</td><td class="num">1, 0.8, 0.6, 0.4</td></tr>
+  <tr><td>Grins counted as laughs, or missed</td><td><code>joinFrom</code></td><td>FaceScorer.swift</td><td class="num">0.3</td></tr>
+  <tr><td>Too many photos of the same people</td><td><code>fade</code>, <code>least</code>, <code>reach</code></td><td>Seats.swift</td><td class="num">0.35, 0.4, 0.9</td></tr>
   <tr><td>Empty laughs kept, or good ones dropped</td><td><code>floor</code></td><td>BurstPicker.swift</td><td class="num">0.12</td></tr>
   <tr><td>Zoom cuts heads or stays too wide</td><td><code>margin</code>, <code>most</code></td><td>Framing.swift</td><td class="num">0.12, 2.5</td></tr>
   <tr><td>Crops too tight or too loose</td><td>lead face share, <code>smallest</code></td><td>LookEngine.swift (<code>cropRect</code>)</td><td class="num">1/7, 0.6</td></tr>
@@ -305,11 +364,12 @@ photo score = worth₁ + worth₂/2 + worth₃/3 + … (the six best faces)</cod
 <div class="meta"><span><b>Code:</b> <a href="https://github.com/harryf/crowd_camera/blob/main/Sources/crowdlab/main.swift">Sources/crowdlab/main.swift</a>, <a href="https://github.com/harryf/crowd_camera/blob/main/Tests/CrowdCoreTests/CrowdCoreTests.swift">Tests/CrowdCoreTests</a>, <a href="https://github.com/harryf/crowd_camera/blob/main/Package.swift">Package.swift</a></span></div>
 <p>SoundAnalysis, Vision, Core Image and ImageIO all exist on macOS, so <code>CrowdCore</code> runs there unchanged. <code>crowdlab</code> is a command line tool around it:</p>
 <pre><code>swift run crowdlab listen show.m4a --csv show.csv    # the laughs the phone would hear
+swift run crowdlab replay *.csv --quiet              # automatic line and music gate over many recordings
 swift run crowdlab auto show.csv --scale 0.6         # replay the automatic level, here on a quieter room
 swift run crowdlab faces photo1.jpg photo2.jpg --detail
 swift run crowdlab look photo.jpg --out finished.jpg --preset club
-scripts/test.sh                                      # 34 tests</code></pre>
-<p>The room sound the phone records at a show can go straight into <code>listen</code>. One test replays real readings from a set, so a change to the trigger that loses real laughs fails.</p>
+scripts/test.sh                                      # 56 tests</code></pre>
+<p>The room sound the phone records at a show can go straight into <code>listen</code>. Two tests replay real readings: a heckle exchange, so a change to the trigger that loses real laughs fails, and a set that opens with walk-on music, so a change to the gate that lets the music through fails.</p>
 <p>The iPhone project (<a href="https://github.com/harryf/crowd_camera/blob/main/CrowdCamera.xcodeproj/project.pbxproj"><code>CrowdCamera.xcodeproj</code></a>) is written by hand and points at the <code>App</code> and <code>Sources/CrowdCore</code> folders as they are. A new Swift file needs no project edit.</p>
 
 <h2 id="open">Not proven yet</h2>
@@ -319,13 +379,16 @@ scripts/test.sh                                      # 34 tests</code></pre>
   <li>How the 1/60 s shutter cap looks in a truly dark room.</li>
   <li>Whether the Club look reads as a comedy night on this app's own photos.</li>
   <li>Whether the face score picks the frame a person would pick.</li>
+  <li>Whether seats follow real people through a show. Tested with made-up positions only.</li>
+  <li>The music gate on a whole show with a break. The recordings it was set on are single sets, mostly 10 to 30 minutes, each with one walk-on.</li>
+  <li>How right the listener is. 33 hours were replayed, but nobody has marked the true laughs in them.</li>
 </ul>
 <p>The full list of claims, with the evidence for each closed one, is in <a href="https://github.com/harryf/crowd_camera/blob/main/ISA.md"><code>ISA.md</code></a>. Setup and show-night steps are in the <a href="https://github.com/harryf/crowd_camera/blob/main/README.md">README</a>.</p>
 
 </main>
 
 <footer>
-  <p>Crowd Camera 0.2.0, December 2026. Source: <a href="https://github.com/harryf/crowd_camera">github.com/harryf/crowd_camera</a>. Audience members are told when they buy tickets that photos may be taken, and photos are deleted on request.</p>
+  <p>Crowd Camera 0.3.0, December 2026. Source: <a href="https://github.com/harryf/crowd_camera">github.com/harryf/crowd_camera</a>. Audience members are told when they buy tickets that photos may be taken, and photos are deleted on request.</p>
 </footer>
 
 </body>

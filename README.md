@@ -26,7 +26,11 @@ A free Apple ID signs the app for 7 days. After that it will not open: plug in a
 
 The app learns the room. For the first two minutes it uses a middle setting; after that it moves the trigger line so that about the loudest 6% of the last ten minutes counts as a laugh. A cold first half and a loud second half both give photos. The white bar is the laugh level, the red line is where the camera fires.
 
-Photos stay in the app during the show. Past the limit (150 by default) the weakest photo is dropped each time a better one comes in, so a show never fills the phone.
+While music plays (walk-on, jingle, break) the app takes no photos and says "Music, waiting". It starts again when somebody talks.
+
+It prefers photos where two or more people laugh together with the room behind them, because those are the ads that work. It also remembers who it already has: people are told apart by where they sit (no face recognition), and each further photo of the same faces counts for less.
+
+Photos stay in the app during the show. Past the limit (150 by default) the photo worth least to the set is dropped each time a better one comes in, so a show never fills the phone.
 
 ## After the show
 
@@ -47,12 +51,13 @@ Each show is also a folder in the Files app (On My iPhone, Crowd Camera) with th
 | `scripts/test.sh` | runs the tests |
 | `swift run crowdlab listen <audio>` | lists the laughs the phone would hear in a recording |
 | `swift run crowdlab faces <photo>... --detail` | scores photos the way the phone does |
+| `swift run crowdlab replay <csv>...` | replays the automatic level and the music gate over many `listen --csv` files |
 | `swift run crowdlab auto <csv>` | replays the automatic laugh level over a `listen --csv` file |
 | `swift run crowdlab look <photo> --out <file>` | finishes a photo the way the phone does |
 | `scripts/install.sh` | builds and installs on the phone |
 
 ## How it is built
 
-`Sources/CrowdCore` holds the logic and runs on both Mac and phone: `RoomSound` (Apple's sound classifier reduced to laugh, cheer, speech), `LaughTrigger` (start and end of a laugh), `FaceScorer` (Apple Vision lip landmarks: mouth opening and width per face), `BurstPicker` (which shots to keep), `AutoLevel` (learns the room), `Framing` (zoom to fit the crowd), `LookEngine` (crop, look, labels) and `ShowRecord` (a show's index and its photo limit). `App/` is the phone side: `Camera`, `Listener`, `ShowStore`, `Locator`, `PhotoAlbum`, `Handover` (Photos and AirDrop), `Show` (the glue) and the screens. The Xcode project compiles both folders as they are; a new Swift file needs no project edit.
+`Sources/CrowdCore` holds the logic and runs on both Mac and phone: `RoomSound` (Apple's sound classifier reduced to laugh, cheer, speech), `LaughTrigger` (start and end of a laugh), `FaceScorer` (Apple Vision lip landmarks: mouth opening and width per face), `BurstPicker` (which shots to keep), `AutoLevel` (learns the room), `MusicGate` (no photos during music), `Seats` and `Variety` (not the same people every time), `Framing` (zoom to fit the crowd), `LookEngine` (crop, look, labels) and `ShowRecord` (a show's index and its photo limit). `App/` is the phone side: `Camera`, `Listener`, `ShowStore`, `Locator`, `PhotoAlbum`, `Handover` (Photos and AirDrop), `Show` (the glue) and the screens. The Xcode project compiles both folders as they are; a new Swift file needs no project edit.
 
 How each algorithm works, which iOS frameworks it uses and what to tune: https://harryf.github.io/crowd_camera/ (source `docs/index.html`). Notes for developing with Claude Code are in `CLAUDE.md`. Claims and evidence are in `ISA.md`.

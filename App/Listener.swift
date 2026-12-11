@@ -84,7 +84,7 @@ final class Listener: NSObject, SNResultsObserving {
     func request(_ request: SNRequest, didProduce result: SNResult) {
         guard let result = result as? SNClassificationResult else { return }
         var table: [String: Double] = [:]
-        for name in RoomSound.laughClasses + RoomSound.cheerClasses + ["speech"] {
+        for name in RoomSound.laughClasses + RoomSound.cheerClasses + RoomSound.musicClasses + ["speech"] {
             table[name] = result.classification(forIdentifier: name)?.confidence
         }
         onSound?(RoomSound(time: result.timeRange.start.seconds, confidences: table))

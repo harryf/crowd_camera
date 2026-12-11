@@ -59,7 +59,9 @@ public struct LaughTrigger: Sendable {
 
     public var isLaughing: Bool { startedAt != nil }
 
-    public mutating func feed(_ sound: RoomSound) -> [Event] {
+    /// `blocked`: music is playing, so no laugh may start. A laugh already
+    /// under way runs to its end.
+    public mutating func feed(_ sound: RoomSound, blocked: Bool = false) -> [Event] {
         let level = sound.reaction
         let now = sound.time
         if let began = startedAt {
@@ -72,7 +74,7 @@ public struct LaughTrigger: Sendable {
             }
             return []
         }
-        streak = level >= on ? streak + 1 : 0
+        streak = level >= on && !blocked ? streak + 1 : 0
         if streak >= confirm, now - endedAt >= rest {
             startedAt = now
             lastLoud = now

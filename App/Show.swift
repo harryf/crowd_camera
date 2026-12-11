@@ -13,6 +13,8 @@ final class Show: ObservableObject {
     @Published var line = Sensitivity.auto.on
     @Published var learning = false
     @Published var laughing = false
+    /// Music is playing, or just was: no photos until somebody talks again.
+    @Published var music = false
     @Published var laughs = 0
     @Published var kept = 0
     @Published var battery = 1.0
@@ -37,6 +39,8 @@ final class Show: ObservableObject {
     private let locator = Locator()
     private var trigger = LaughTrigger()
     private var auto = AutoLevel()
+    private var gate = MusicGate()
+    private var seats = Seats()
     private var record: ShowRecord?
     private var burst: Task<Void, Never>?
     private var healthTimer: Timer?
@@ -64,6 +68,8 @@ final class Show: ObservableObject {
         laughs = 0; kept = 0
         clockStart = Date()
         auto = AutoLevel()
+        gate = MusicGate()
+        seats = Seats()
         trigger = LaughTrigger(on: sensitivity.on)
         line = trigger.on
         guard await open() else { store.delete(show); record = nil; return }
@@ -134,6 +140,7 @@ final class Show: ObservableObject {
         listener.stop()
         camera.stop()
         laughing = false
+        music = false
         level = 0
     }
 
@@ -191,7 +198,7 @@ final class Show: ObservableObject {
             do {
                 let data = try await camera.shoot()
                 let shot = await Self.judge([data]).first ?? ScoredShot(faces: [])
-                keep(data, shot: shot, laugh: 0)
+                keep(data, shot: shot, laugh: 0, stars: nil, worths: shot.faces.map(\.worth))
             } catch {
                 note = "Photo: \(error.localizedDescription)"
             }
@@ -206,15 +213,21 @@ final class Show: ObservableObject {
         var sound = heardSound
         sound.time = Date().timeIntervalSince(clockStart)
         level = sound.reaction
+        let held = gate.feed(sound)
+        if held != music {
+            music = held
+            store.log(show, held ? "music" : "music_over", ["music": gate.music, "speech": gate.speech])
+        }
         if sensitivity == .auto {
-            trigger.on = auto.feed(sound)
+            // Music is not the room: it would only drag the line down.
+            if !held { trigger.on = auto.feed(sound) }
             line = trigger.on
             learning = auto.isWarmingUp
         } else {
             learning = false
         }
         guard phase == .running else { return }
-        for event in trigger.feed(sound) {
+        for event in trigger.feed(sound, blocked: held) {
             switch event {
             case .started:
                 laughing = true
@@ -244,12 +257,19 @@ final class Show: ObservableObject {
         let light = camera.light
         let shots = await Self.judge(photos)
         let scores = shots.map(\.score)
-        let chosen = BurstPicker(keep: keepPerLaugh).pick(scores)
-        for index in chosen { keep(photos[index], shot: shots[index], laugh: number) }
+        // Who is who, by seat, so the show does not fill up with one table.
+        let zoom = zoomNow
+        let places = shots.map { seats.place($0.faces.map(\.box), zoom: zoom) }
+        let chosen = BurstPicker(keep: keepPerLaugh).pick(shots, seats: places,
+                                                          counts: Variety.counts(record?.photos ?? show.photos))
+        for pick in chosen {
+            keep(photos[pick.index], shot: shots[pick.index], laugh: number, stars: pick.stars, worths: pick.worths)
+        }
         store.log(show, "burst", ["laugh": number, "shots": photos.count,
                                   "scores": scores.map { ($0 * 100).rounded() / 100 },
                                   "faces": shots.map(\.faces.count), "laughing": shots.map(\.laughing),
-                                  "kept": chosen, "iso": light.iso, "shutter": light.shutter,
+                                  "kept": chosen.map(\.index), "stars": chosen.map(\.stars), "seats": seats.count,
+                                  "iso": light.iso, "shutter": light.shutter,
                                   "zoom": zoomNow, "battery": battery])
     }
 
@@ -265,12 +285,16 @@ final class Show: ObservableObject {
 
     /// Puts a photo on the show's shelf and drops the weakest if the show is
     /// over its allowance.
-    private func keep(_ data: Data, shot: ScoredShot, laugh: Int) {
+    /// `worths`: each face's worth, faded for people the show has enough of;
+    /// the crop follows these.
+    private func keep(_ data: Data, shot: ScoredShot, laugh: Int, stars: [Int]?, worths: [Double]) {
         guard var show = record else { return }
         let stamp = DateFormatter()
         stamp.dateFormat = "HHmmss-SSS"
+        var boxes = shot.faces.map(FaceBox.init)
+        for i in boxes.indices where i < worths.count { boxes[i].worth = worths[i] }
         let photo = PhotoRecord(id: stamp.string(from: Date()), laugh: laugh, taken: Date(), score: shot.score,
-                                laughing: shot.laughing, faces: shot.faces.map(FaceBox.init))
+                                laughing: shot.laughing, faces: boxes, stars: stars)
         do {
             try store.write(data, for: photo, in: show)
         } catch {

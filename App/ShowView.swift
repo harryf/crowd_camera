@@ -71,7 +71,9 @@ struct ShowView: View {
         case .idle: return ""
         case .framing: return "Finding the crowd"
         case .paused: return "Paused"
-        case .running: return show.learning ? "Learning the room" : (show.laughing ? "Laugh" : "Listening")
+        case .running:
+            if show.music { return "Music, waiting" }
+            return show.learning ? "Learning the room" : (show.laughing ? "Laugh" : "Listening")
         }
     }
 
