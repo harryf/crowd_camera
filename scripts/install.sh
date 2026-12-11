@@ -33,4 +33,4 @@ xcodebuild -project CrowdCamera.xcodeproj -scheme CrowdCamera -configuration Rel
   -destination "id=$DEVICE" -derivedDataPath build/dd -allowProvisioningUpdates \
   DEVELOPMENT_TEAM="$TEAM" build | tail -3
 xcrun devicectl device install app --device "$DEVICE" build/dd/Build/Products/Release-iphoneos/CrowdCamera.app
-echo "Installed. First time: on the phone, Settings, General, VPN & Device Management, trust your Apple ID."
+echo "Installed."

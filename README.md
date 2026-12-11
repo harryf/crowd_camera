@@ -22,7 +22,11 @@ A free Apple ID signs the app for 7 days. After that it will not open: plug in a
 4. Tap Start. The app looks at the crowd for 12 seconds and zooms to fit it, then listens.
 5. The screen goes black after 30 seconds. Tap to wake it.
 6. Tap Pause at the break and Resume after it. The app frames the crowd again.
-7. Tap Stop at the end. The show's photos open.
+7. Tap Stop at the end. The show's photos open. A show with no photos just says so, and a false start under a minute leaves nothing behind.
+
+Mount the phone on its side. The show screen only turns sideways; Settings and the photos can be read either way up.
+
+Photos are safe from the moment they are kept: each one is written straight to the show's folder on the phone (Files app, On My iPhone, Crowd Camera), with the show's list updated after every photo. If the app crashes or the battery dies, open the app again and the show is under the photo stack icon with everything it had kept. Only a burst still being judged (up to 6 shots, about a second) can be lost. The folders go when you delete the show or the app.
 
 The app learns the room. For the first two minutes it uses a middle setting; after that it moves the trigger line so that about the loudest 6% of the last ten minutes counts as a laugh. A cold first half and a loud second half both give photos. The white bar is the laugh level, the red line is where the camera fires.
 

@@ -3,7 +3,8 @@ import SoundAnalysis
 
 /// Listens to the room and reports a reading about four times a second.
 /// Can also keep the show's sound as a small file, for tuning afterwards.
-final class Listener: NSObject, SNResultsObserving {
+/// Its state is touched on its own queue only.
+final class Listener: NSObject, SNResultsObserving, @unchecked Sendable {
     private let engine = AVAudioEngine()
     private var analyzer: SNAudioStreamAnalyzer?
     private var file: AVAudioFile?
@@ -18,7 +19,22 @@ final class Listener: NSObject, SNResultsObserving {
     }
 
     /// `record`: where to keep the sound, or nil for no recording.
-    func start(record: URL?, onSound: @escaping (RoomSound) -> Void, onFailure: @escaping (String) -> Void) throws {
+    /// Start and stop both run on the listener's own queue, in the order
+    /// they were asked for, so the screen never waits for the microphone.
+    func start(record: URL?, onSound: @escaping (RoomSound) -> Void, onFailure: @escaping (String) -> Void) async throws {
+        try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, Error>) in
+            queue.async {
+                do {
+                    try self.begin(record: record, onSound: onSound, onFailure: onFailure)
+                    done.resume()
+                } catch {
+                    done.resume(throwing: error)
+                }
+            }
+        }
+    }
+
+    private func begin(record: URL?, onSound: @escaping (RoomSound) -> Void, onFailure: @escaping (String) -> Void) throws {
         self.onSound = onSound
         self.onFailure = onFailure
 
@@ -57,27 +73,32 @@ final class Listener: NSObject, SNResultsObserving {
                                                name: AVAudioSession.interruptionNotification, object: audio)
     }
 
+    /// Returns at once; the microphone is let go in the background.
     func stop() {
-        NotificationCenter.default.removeObserver(self)
-        engine.inputNode.removeTap(onBus: 0)
-        engine.stop()
-        queue.sync {
-            analyzer?.completeAnalysis()
-            analyzer = nil
-            file = nil
+        queue.async {
+            NotificationCenter.default.removeObserver(self)
+            self.onSound = nil
+            self.engine.inputNode.removeTap(onBus: 0)
+            self.engine.stop()
+            self.analyzer?.completeAnalysis()
+            self.analyzer = nil
+            self.file = nil
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         }
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 
     /// A phone call or an alarm takes the microphone; take it back after.
     @objc private func interrupted(_ note: Notification) {
         guard let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
               AVAudioSession.InterruptionType(rawValue: raw) == .ended else { return }
-        do {
-            try AVAudioSession.sharedInstance().setActive(true)
-            try engine.start()
-        } catch {
-            onFailure?("Microphone lost: \(error.localizedDescription)")
+        queue.async {
+            guard self.analyzer != nil else { return }
+            do {
+                try AVAudioSession.sharedInstance().setActive(true)
+                try self.engine.start()
+            } catch {
+                self.onFailure?("Microphone lost: \(error.localizedDescription)")
+            }
         }
     }
 

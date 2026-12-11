@@ -6,7 +6,7 @@ import UIKit
 /// Runs a show: learns the room, hears a laugh, takes a burst, keeps the best.
 @MainActor
 final class Show: ObservableObject {
-    enum Phase { case idle, framing, running, paused }
+    enum Phase { case idle, framing, running, paused, stopping }
 
     @Published var phase = Phase.idle
     @Published var level = 0.0
@@ -18,6 +18,9 @@ final class Show: ObservableObject {
     @Published var laughs = 0
     @Published var kept = 0
     @Published var battery = 1.0
+    @Published var charging = false
+    /// A plain word after a show, such as "no photos this time".
+    @Published var word = ""
     @Published var hot = false
     @Published var note = ""
     @Published var zoomNow = 1.0
@@ -43,6 +46,8 @@ final class Show: ObservableObject {
     private var seats = Seats()
     private var record: ShowRecord?
     private var burst: Task<Void, Never>?
+    private var framing: Task<Void, Never>?
+    private var batteryWatch: [NSObjectProtocol] = []
     private var healthTimer: Timer?
     private var clockStart = Date()
 
@@ -61,6 +66,7 @@ final class Show: ObservableObject {
     func start() async {
         guard phase == .idle else { return }
         note = ""
+        word = ""
         guard await Camera.allowed() else { note = "Camera access is off. Settings, Crowd Camera."; return }
         guard await Listener.allowed() else { note = "Microphone access is off. Settings, Crowd Camera."; return }
         let show = store.newShow()
@@ -75,7 +81,7 @@ final class Show: ObservableObject {
         guard await open() else { store.delete(show); record = nil; return }
 
         UIApplication.shared.isIdleTimerDisabled = true
-        UIDevice.current.isBatteryMonitoringEnabled = true
+        watchBattery()
         readHealth()
         healthTimer = Timer.scheduledTimer(withTimeInterval: 300, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.readHealth() }
@@ -83,7 +89,7 @@ final class Show: ObservableObject {
         store.log(show, "start", ["sensitivity": sensitivity.rawValue, "zoom": zoom, "keep": keepPerLaugh,
                                   "limit": photoLimit, "battery": battery])
         Task { await self.findPlace() }
-        await frame()
+        frame()
     }
 
     func pause() {
@@ -97,16 +103,21 @@ final class Show: ObservableObject {
         guard phase == .paused, let show = record else { return }
         guard await open() else { return }
         store.log(show, "resume", ["battery": battery])
-        await frame()
+        frame()
     }
 
     func stop() async {
-        guard phase != .idle, var show = record else { return }
-        if phase != .paused { close() }
+        guard phase != .idle, phase != .stopping, var show = record else { return }
+        let wasPaused = phase == .paused
+        // The screen answers at once; the last burst may still be judged.
+        phase = .stopping
+        if !wasPaused { close() }
         await burst?.value
         show = record ?? show
         phase = .idle
         healthTimer?.invalidate()
+        batteryWatch.forEach(NotificationCenter.default.removeObserver)
+        batteryWatch = []
         UIApplication.shared.isIdleTimerDisabled = false
         readHealth()
         show.ended = Date()
@@ -115,7 +126,13 @@ final class Show: ObservableObject {
         store.log(show, "stop", ["laughs": laughs, "kept": show.photos.count, "battery": battery])
         store.closeLog(show)
         record = nil
-        finished = show.id
+        if show.photos.isEmpty {
+            // Nothing to look at. A false start leaves no folder behind.
+            word = "Stopped. No photos this time."
+            if Date().timeIntervalSince(show.started) < 60 { store.delete(show) }
+        } else {
+            finished = show.id
+        }
     }
 
     /// Camera and microphone on.
@@ -124,7 +141,7 @@ final class Show: ObservableObject {
         do {
             try await camera.start(zoom: zoom > 0 ? zoom : 1)
             zoomNow = zoom > 0 ? zoom : 1
-            try listener.start(record: recordSound ? store.soundFile(show) : nil,
+            try await listener.start(record: recordSound ? store.soundFile(show) : nil,
                                onSound: { [weak self] sound in Task { @MainActor in self?.heard(sound) } },
                                onFailure: { [weak self] text in Task { @MainActor in self?.note = text } })
             return true
@@ -137,6 +154,8 @@ final class Show: ObservableObject {
 
     /// Camera and microphone off.
     private func close() {
+        framing?.cancel()
+        framing = nil
         listener.stop()
         camera.stop()
         laughing = false
@@ -146,18 +165,22 @@ final class Show: ObservableObject {
 
     /// Looks at the crowd for a few seconds and zooms in to fit it. Runs at
     /// the start and after every pause, because people move.
-    private func frame() async {
+    private func frame() {
+        framing?.cancel()
         phase = .framing
-        if zoom == 0 {
-            let faces = await camera.watchFaces(seconds: 12)
-            guard phase == .framing else { return }
-            let fit = (Framing.zoom(for: faces) * 10).rounded() / 10
-            zoomNow = fit
-            camera.setZoom(fit)
-            if let show = record { store.log(show, "framing", ["faces": faces.count, "zoom": fit]) }
+        framing = Task {
+            if zoom == 0 {
+                let faces = await camera.watchFaces(seconds: 12)
+                // Stopped, paused or started again meanwhile: not ours any more.
+                guard !Task.isCancelled, phase == .framing else { return }
+                let fit = (Framing.zoom(for: faces) * 10).rounded() / 10
+                zoomNow = fit
+                camera.setZoom(fit)
+                if let show = record { store.log(show, "framing", ["faces": faces.count, "zoom": fit]) }
+            }
+            guard !Task.isCancelled, phase == .framing else { return }
+            phase = .running
         }
-        guard phase == .framing else { return }
-        phase = .running
     }
 
     private func findPlace() async {
@@ -187,7 +210,7 @@ final class Show: ObservableObject {
             zoomNow = value
             camera.setZoom(value)
         } else {
-            Task { await frame() }
+            frame()
         }
     }
 
@@ -314,9 +337,26 @@ final class Show: ObservableObject {
         kept = show.photos.count
     }
 
-    private func readHealth() {
+    /// Keeps the battery reading on the screen fresh between health notes.
+    private func watchBattery() {
+        UIDevice.current.isBatteryMonitoringEnabled = true
+        guard batteryWatch.isEmpty else { return }
+        for name in [UIDevice.batteryLevelDidChangeNotification, UIDevice.batteryStateDidChangeNotification] {
+            batteryWatch.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                Task { @MainActor in self?.readBattery() }
+            })
+        }
+    }
+
+    private func readBattery() {
         let value = Double(UIDevice.current.batteryLevel)
         if value >= 0 { battery = value }
+        let state = UIDevice.current.batteryState
+        charging = state == .charging || state == .full
+    }
+
+    private func readHealth() {
+        readBattery()
         let state = ProcessInfo.processInfo.thermalState
         hot = state == .serious || state == .critical
         if let show = record { store.log(show, "health", ["battery": battery, "thermal": state.rawValue, "line": line]) }

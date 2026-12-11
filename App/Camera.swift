@@ -22,6 +22,9 @@ final class Camera: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputSampl
 
     // Face sampling for the automatic zoom. Touched on frameQueue only.
     private var sampling = false
+    /// Counts the looks at the crowd, so a look that was called off cannot
+    /// switch off the one that followed it. Touched on `queue` only.
+    private var look = 0
     private var seen: [CGRect] = []
     private var frameCount = 0
 
@@ -77,6 +80,17 @@ final class Camera: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputSampl
         queue.async {
             if self.session.isRunning { self.session.stopRunning() }
         }
+        // A shot the camera never answers must not keep Stop waiting.
+        queue.asyncAfter(deadline: .now() + 1.5) {
+            guard !self.session.isRunning else { return }
+            let left = self.waiting.values
+            self.waiting = [:]
+            left.forEach { $0.give(.failure(CameraError.notRunning)) }
+        }
+    }
+
+    private func onQueue<T: Sendable>(_ work: @escaping @Sendable () -> T) async -> T {
+        await withCheckedContinuation { done in queue.async { done.resume(returning: work()) } }
     }
 
     func setZoom(_ zoom: Double) {
@@ -166,13 +180,21 @@ final class Camera: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputSampl
 
     /// Watches the picture for a while and returns every face box seen,
     /// 0 to 1 in the upright frame.
+    /// Ends early when its task is cancelled; the caller then drops the result.
     func watchFaces(seconds: Double) async -> [CGRect] {
-        queue.sync { frames.connection(with: .video)?.isEnabled = true }
-        frameQueue.sync { seen = []; frameCount = 0; sampling = true }
+        let mine = await onQueue { () -> Int in
+            self.look += 1
+            self.frames.connection(with: .video)?.isEnabled = true
+            self.frameQueue.sync { self.seen = []; self.frameCount = 0; self.sampling = true }
+            return self.look
+        }
         try? await Task.sleep(for: .seconds(seconds))
-        let found = frameQueue.sync { () -> [CGRect] in sampling = false; return seen }
-        queue.sync { frames.connection(with: .video)?.isEnabled = false }
-        return found
+        return await onQueue { () -> [CGRect] in
+            guard self.look == mine else { return [] }
+            let found = self.frameQueue.sync { () -> [CGRect] in self.sampling = false; return self.seen }
+            self.frames.connection(with: .video)?.isEnabled = false
+            return found
+        }
     }
 
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
@@ -211,11 +233,12 @@ final class Camera: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputSampl
                     let angle = rotation.videoRotationAngleForHorizonLevelCapture
                     if connection.isVideoRotationAngleSupported(angle) { connection.videoRotationAngle = angle }
                 }
-                let waiter = PhotoWaiter { [self] id, result in
+                let id = settings.uniqueID
+                let waiter = PhotoWaiter { [self] result in
                     self.queue.async { self.waiting[id] = nil }
                     done.resume(with: result)
                 }
-                self.waiting[settings.uniqueID] = waiter
+                self.waiting[id] = waiter
                 self.output.capturePhoto(with: settings, delegate: waiter)
             }
         }
@@ -223,11 +246,22 @@ final class Camera: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputSampl
 }
 
 /// One per shot: the photo output keeps its delegate only weakly.
+/// Answers once, whoever asks first: the camera, or Stop giving up on it.
 private final class PhotoWaiter: NSObject, AVCapturePhotoCaptureDelegate {
-    private let finish: (Int64, Result<Data, Error>) -> Void
+    private let finish: (Result<Data, Error>) -> Void
+    private let lock = NSLock()
+    private var answered = false
     private var data: Data?
 
-    init(finish: @escaping (Int64, Result<Data, Error>) -> Void) { self.finish = finish }
+    init(finish: @escaping (Result<Data, Error>) -> Void) { self.finish = finish }
+
+    func give(_ result: Result<Data, Error>) {
+        lock.lock()
+        let first = !answered
+        answered = true
+        lock.unlock()
+        if first { finish(result) }
+    }
 
     func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photo: AVCapturePhoto, error: Error?) {
         if error == nil { data = photo.fileDataRepresentation() }
@@ -236,11 +270,11 @@ private final class PhotoWaiter: NSObject, AVCapturePhotoCaptureDelegate {
     func photoOutput(_ output: AVCapturePhotoOutput,
                      didFinishCaptureFor resolvedSettings: AVCaptureResolvedPhotoSettings, error: Error?) {
         if let error {
-            finish(resolvedSettings.uniqueID, .failure(error))
+            give(.failure(error))
         } else if let data {
-            finish(resolvedSettings.uniqueID, .success(data))
+            give(.success(data))
         } else {
-            finish(resolvedSettings.uniqueID, .failure(CameraError.noPhotoData))
+            give(.failure(CameraError.noPhotoData))
         }
     }
 }

@@ -63,7 +63,9 @@ final class Handover: ObservableObject {
         let ordered = show.photos.sorted { $0.taken < $1.taken }
         for (index, photo) in ordered.enumerated() {
             if let jpeg = await finished(photo, in: show) {
-                let name = String(format: "%@_%03d_score%02d.jpg", show.id, index + 1, Int((min(0.99, photo.score) * 100).rounded()))
+                let number = String(index + 1).leftPadded(3)
+                let score = String(Int((min(0.99, photo.score) * 100).rounded())).leftPadded(2)
+                let name = "\(show.id)_\(number)_score\(score).jpg"
                 let url = folder.appendingPathComponent(name)
                 if (try? jpeg.write(to: url)) != nil { urls.append(url) }
             }
@@ -71,6 +73,10 @@ final class Handover: ObservableObject {
         }
         return urls
     }
+}
+
+private extension String {
+    func leftPadded(_ width: Int) -> String { String(repeating: "0", count: max(0, width - count)) + self }
 }
 
 /// The system share sheet: AirDrop is its first row.

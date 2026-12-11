@@ -1,7 +1,38 @@
 import SwiftUI
+import UIKit
+
+/// Which ways up the screen may be. The show screen is sideways only, so the
+/// phone gets mounted the way the photos are wanted.
+@MainActor
+final class AppDelegate: NSObject, UIApplicationDelegate {
+    static var turns: UIInterfaceOrientationMask = .landscape
+
+    func application(_ application: UIApplication,
+                     supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
+        Self.turns
+    }
+}
+
+@MainActor
+enum Turning {
+    static func allow(_ mask: UIInterfaceOrientationMask) {
+        AppDelegate.turns = mask
+        for scene in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) {
+            for window in scene.windows {
+                var controller = window.rootViewController
+                while let current = controller {
+                    current.setNeedsUpdateOfSupportedInterfaceOrientations()
+                    controller = current.presentedViewController
+                }
+            }
+            scene.requestGeometryUpdate(.iOS(interfaceOrientations: mask)) { _ in }
+        }
+    }
+}
 
 @main
 struct CrowdCameraApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @StateObject private var store: ShowStore
     @StateObject private var show: Show
     @StateObject private var handover: Handover
@@ -22,6 +53,7 @@ struct CrowdCameraApp: App {
                 .preferredColorScheme(.dark)
                 .persistentSystemOverlays(.hidden)
                 .tint(.yellow)
+                .task { if SelfTest.wanted { await SelfTest.run(show) } }
         }
     }
 }

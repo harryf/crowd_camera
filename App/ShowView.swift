@@ -28,6 +28,11 @@ struct ShowView: View {
             VStack(spacing: 14) {
                 topBar
                 Spacer()
+                if !show.active, !show.word.isEmpty {
+                    Text(show.word).font(.subheadline.weight(.semibold))
+                        .padding(.horizontal, 12).padding(.vertical, 6)
+                        .background(.black.opacity(0.5), in: Capsule())
+                }
                 if !show.note.isEmpty {
                     Text(show.note)
                         .font(.callout.weight(.semibold))
@@ -61,6 +66,11 @@ struct ShowView: View {
             review = Shown(id: id)
             if show.saveToPhotos { Task { await handover.saveToPhotos(id) } }
         }
+        // The show is shot with the phone on its side. Settings and photos
+        // may be read either way up.
+        .onChange(of: settingsOpen || showsOpen || review != nil) { _, reading in
+            Turning.allow(reading ? .allButUpsideDown : .landscape)
+        }
         .sheet(isPresented: $settingsOpen) { SettingsView() }
         .sheet(isPresented: $showsOpen) { ShowsView() }
         .sheet(item: $review) { shown in NavigationStack { ReviewView(showID: shown.id) } }
@@ -71,6 +81,7 @@ struct ShowView: View {
         case .idle: return ""
         case .framing: return "Finding the crowd"
         case .paused: return "Paused"
+        case .stopping: return "Stopping"
         case .running:
             if show.music { return "Music, waiting" }
             return show.learning ? "Learning the room" : (show.laughing ? "Laugh" : "Listening")
@@ -83,7 +94,7 @@ struct ShowView: View {
                 Label("\(show.laughs)", systemImage: "face.smiling")
                 Label("\(show.kept)", systemImage: "photo.on.rectangle")
                 if show.hot { Image(systemName: "thermometer.high").foregroundStyle(.orange) }
-                Label("\(Int((show.battery * 100).rounded()))%", systemImage: "battery.50")
+                Label("\(Int((show.battery * 100).rounded()))%", systemImage: batteryIcon)
                     .foregroundStyle(show.battery < 0.2 ? .red : .white)
             } else {
                 Text("Crowd Camera").font(.headline)
@@ -99,9 +110,22 @@ struct ShowView: View {
                 .accessibilityLabel("Settings")
         }
         .font(.headline.monospacedDigit())
+        .labelStyle(.titleAndIcon)
+        .lineLimit(1)
         .foregroundStyle(.white)
         .padding(.horizontal, 14).padding(.vertical, 10)
         .background(.black.opacity(0.5), in: Capsule())
+    }
+
+    private var batteryIcon: String {
+        if show.charging { return "battery.100percent.bolt" }
+        switch show.battery {
+        case ..<0.13: return "battery.0percent"
+        case ..<0.38: return "battery.25percent"
+        case ..<0.63: return "battery.50percent"
+        case ..<0.88: return "battery.75percent"
+        default: return "battery.100percent"
+        }
     }
 
     /// The room's laugh level against the line that sets the camera off.
@@ -127,7 +151,7 @@ struct ShowView: View {
                 on: show.phase == .running || show.phase == .paused || show.phase == .framing) {
                 if show.phase == .paused { Task { await show.resume() } } else { show.pause() }
             }
-            big("Stop", color: .red, on: show.active) { Task { await show.stop() } }
+            big("Stop", color: .red, on: show.active && show.phase != .stopping) { Task { await show.stop() } }
         }
     }
 

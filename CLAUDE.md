@@ -35,6 +35,7 @@ swift run crowdlab replay lab-out/corpus/*.csv --quiet   # automatic level and m
 swift run crowdlab faces <photo>... --detail      # score photos
 swift run crowdlab look <photo> --out x.jpg       # finish a photo (crop, look, labels)
 scripts/install.sh                                # build, sign, install on the plugged in iPhone
+scripts/selftest.sh                               # phone unlocked: start a show, stop at 4 s, print stop time and screen stalls
 
 # compile check for iOS without a phone
 DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcodebuild \
@@ -58,11 +59,12 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcodebuild \
 - When an algorithm or a default changes, change `docs/index.html` in the same commit.
 - No face recognition and nothing stored about who a person is. People are told apart by seat position inside one show only.
 - Ad spend and cost figures from the Meta readouts stay out of this repo and its page. Say which way a result points, not the money.
+- Nothing on the main thread may wait for the camera or the microphone (`queue.sync`, `setActive`): Stop has to answer at once.
 - No em dashes anywhere. Short sentences, plain words.
 
 ## What I can and cannot verify
 
-I can run the tests, the lab, an iOS compile, an install and a launch (`xcrun devicectl`). I cannot see the phone's screen or hear the room. Anything about screens, permissions, capture, rotation or battery is Harry's to confirm; say so and keep the claim open in `ISA.md`.
+I can run the tests, the lab, an iOS compile, an install and a launch (`xcrun devicectl`). With the phone unlocked, `scripts/selftest.sh` runs a start and stop on it and prints timings, and `devicectl device copy from --domain-type appDataContainer` reads a show's `log.jsonl`. I cannot see the phone's screen or hear the room. Anything about screens, permissions, capture, rotation or battery is Harry's to confirm; say so and keep the claim open in `ISA.md`.
 
 ## Test material on Harry's Mac
 
@@ -72,6 +74,6 @@ I can run the tests, the lab, an iOS compile, an install and a launch (`xcrun de
 
 ## State on 11 December 2026
 
-Version 0.3.0 (music gate, group score, seats) is installed on Harry's iPhone 15 Pro Max. Nothing of 0.2.0 or 0.3.0 has been tried by him yet: `ISA.md` claims C25 to C35, C47 and C48 list what to check. Version 0.1.0 (fixed level, direct save to Photos) worked in a living room test. No real show has been shot.
+Version 0.3.1 is installed on Harry's iPhone 15 Pro Max: 0.3.0 (music gate, group score, seats) plus his first findings on the phone (show screen sideways only, live battery icon, Stop that never waits on the camera or microphone, no review for an empty show). The self-test has not run yet (the phone was locked), so `ISA.md` C50 to C53 are open, with C25 to C35, C47 and C48. Version 0.1.0 (fixed level, direct save to Photos) worked in a living room test. No real show has been shot.
 
 After the first show, tune from the show's folder in the Files app (On My iPhone, Crowd Camera): `log.jsonl` has every laugh, burst score, light and battery reading; `room-N.m4a` is the room sound and can be fed to `crowdlab listen`.
