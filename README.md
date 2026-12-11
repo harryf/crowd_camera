@@ -19,9 +19,9 @@ A free Apple ID signs the app for 7 days. After that it will not open: plug in a
 1. Flip the ring switch to silent, or every photo clicks.
 2. Charge the phone first. It runs on battery with the camera on all night.
 3. Stand it by the stage, facing the crowd, faces lit if you can.
-4. Tap Start. The app looks at the crowd for 12 seconds and zooms to fit it, then listens.
+4. Tap Start. The app counts down 10 seconds first, so you can put the phone in its place (Stop calls the start off; the gear sets the wait from none to 60 seconds). Then it looks at the crowd for 12 seconds and zooms to fit it, then listens.
 5. The screen goes black after 30 seconds. Tap to wake it.
-6. Tap Pause at the break and Resume after it. The app frames the crowd again.
+6. Tap Pause at the break and Resume after it. Resume counts down like Start, so the phone can be moved. The app then frames the crowd and learns the room again.
 7. Tap Stop at the end. The show's photos open. A show with no photos just says so and leaves no folder behind.
 
 Mount the phone on its side. The show screen only turns sideways; Settings and the photos can be read either way up.

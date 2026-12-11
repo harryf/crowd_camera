@@ -28,7 +28,7 @@ Harry has no paid Apple developer account. The app is signed with his free Apple
 ## Commands
 
 ```sh
-scripts/test.sh                                   # tests (67)
+scripts/test.sh                                   # tests (69)
 swift run crowdlab listen <audio> --csv out.csv   # laughs the phone would hear
 swift run crowdlab auto out.csv [--scale 0.6]     # replay the automatic level
 swift run crowdlab replay lab-out/corpus/*.csv --quiet   # automatic level and music gate over many recordings
@@ -75,6 +75,8 @@ I can run the tests, the lab, an iOS compile, an install and a launch (`xcrun de
 - Ad results: `bun script/meta-insights.ts --days 90` in `~/Code/personal/inyourfacecomedy` (read only) writes `script/meta-out/insights-<date>.json`; ad pictures are in `meta-ads/creative/bank/<set>/<id>-post.png`, their photos named in `meta-ads/bank/*.yml`.
 
 ## State on 11 December 2026
+
+Version 0.4.1 adds a countdown after Start and Resume (10 s, 0 to 60 under the gear; `Countdown`; Stop calls it off) and learns the room, the seats and the framing again after a pause, in case the phone was moved. Not seen on the phone's screen: `ISA.md` C65 to C68. The self-test skips the countdown (`start(wait: 0)`).
 
 Version 0.4.0 adds show names from a calendar chosen in Settings (`ShowName`, `Diary`), carrying on in the same folder on a second Start, sharing without Photos (the copy to Photos is off by default), a delete after sharing, and no folder for a show without photos. None of that has been seen on the phone's screen: `ISA.md` C60 to C63 are open.
 

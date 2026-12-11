@@ -1,12 +1,12 @@
 ---
 phase: climbing
-progress: 43/69
+progress: 46/75
 task: iPhone app photographing the laughing audience at shows
 slug: crowd-camera
 project: crowd-camera
 started: 2026-12-11T11:45:00+01:00
 updated: 2026-12-11T18:20:00+01:00
-iteration: 4
+iteration: 5
 ---
 
 ## Problem
@@ -100,7 +100,7 @@ Round 6 (11 Dec, evening), Harry: "If a show folder is created but contains no i
 - [x] C54: Kept photos are on disk before the show goes on: each is written to the show folder and show.json is saved after it, and the store lists every folder with a show.json at launch. Probe: read of `Show.keep`, `ShowStore.reload`.
 - [x] C55: Version 0.3.1 compiles with no warnings from our code and is on the phone. Probe: xcodebuild; install.
 - [x] A3: Anti: no face recognition; nothing about who a person is leaves a show's folder, and inside it only seat numbers.
-- [ ] C56: A show stopped with no photos in its folder leaves no folder, however long it ran. Probe: read of `Show.stop`; `scripts/selftest.sh` and the folder list.
+- [x] C56: A show stopped with no photos in its folder leaves no folder, however long it ran. Probe: read of `Show.stop`; `scripts/selftest.sh` and the folder list.
 - [x] C57: A calendar event title loses emojis and anything in square brackets, brackets included, and stray separators left at the ends. Probe: `ShowNameTests`.
 - [x] C58: An event matches from 1 hour before its start to 2 hours after its end; a show that is running beats one about to start, which beats one that is over. Probe: `ShowNameTests`.
 - [x] C59: A matched show's folder is named by the event's start and cleaned title; with no match, or an empty title, the name is the date and time as before. Probe: `ShowNameTests`.
@@ -109,6 +109,12 @@ Round 6 (11 Dec, evening), Harry: "If a show folder is created but contains no i
 - [ ] C62: Photos are not copied to the Photos app unless asked: the switch is off by default and Share all works without it. Probe: read of the default; Harry's hands.
 - [ ] C63: After a share the show says so, and Delete show removes the folder, its photos and the share copies from the phone after one confirmation. Probe: Harry's hands; folder list by devicectl.
 - [x] C64: Version 0.4.0 compiles with no warnings from our code, the built Info.plist carries the calendar text, and it is on the phone. Probe: xcodebuild; plutil; install.
+- [ ] C65: A tap on Start shows a big countdown (10 s by default) and the show begins by itself at the end; camera, microphone and folder wait until then. Probe: read of `Show.start`; Harry's eyes.
+- [ ] C66: The wait is set under the gear from 0 (none) to 60 s. Probe: `CountdownTests` for the limits; Harry's eyes for the stepper.
+- [ ] C67: Stop during the count calls it off: before a show nothing is left behind, after a pause the show is paused again. Probe: read of `Show.stop`; Harry's hands.
+- [ ] C68: Resume counts down too, and afterwards the app finds the crowd, learns the level and numbers the seats again. Probe: read of `Show.resume`; the `resume` and `framing` lines in a show's log.
+- [x] C69: `Countdown` keeps the wait inside 0 to 60 and counts whole seconds down to 0. Probe: `CountdownTests`.
+- [x] C70: Version 0.4.1 compiles with no warnings from our code and is on the phone; the self-test still runs without waiting. Probe: xcodebuild; install; read of `SelfTest`.
 - [x] A4: Anti: the app only reads the calendar. It never writes, changes or deletes an event. Probe: rg for writes on the event store.
 - [x] A5: Anti: a folder that holds photos is never deleted without Harry confirming. Probe: read of every `store.delete` call.
 
@@ -156,6 +162,7 @@ Round 6 (11 Dec, evening), Harry: "If a show folder is created but contains no i
 - 2026-12-11 Other sounds: no gate built. In 33 h the fixed line fired 6,374 times; 34 had another label on top (sheep_bleat, gargling) with laughter second, which are laughs. Glass clinks 2 of 23 and door slams 34 of 207 followed by a laugh, at or under the chance rate of about 16%. Cough and sneeze labels sit near laughs more often (23%, 27%); without ears on the audio it is not known whether those are laughs under another name.
 - 2026-12-11 Ads: 90 days of results read with meta-insights (read only), 26 ads with 40 or more landing page views. By eye the cheapest show three or more laughing with the room behind, the dearest one or two close faces. No face measure of ours predicts cost; faces in frame leans the right way (rho 0.29). Score changed on Harry's rule and the eye check, not on a proven fit. Figures stay out of the public repo.
 - 2026-12-11 Same person: no public face recognition on iOS, and none wanted. The phone stands still, so seat position is identity. A photo's stars are its up to two best laughing faces; each kept photo fades its stars by 1/(1 + 0.35 n), not under 0.4. Faded worth is what is stored per face, so the crop follows fresh faces.
+- 11 Dec, countdown: Harry asked for a wait after Start (default 10 s, 0 to 60) and then the same after Pause, with the settings learned again because the phone may have been moved. One setting serves both. Stop during a Resume count goes back to paused, not to the end of the show, so one meaning holds: Stop calls the count off. After a pause the level keeps its line as the starting point and learns for two minutes again; a full reset to the default line would throw away what the first half taught. No camera picture during the count: the phone is being carried.
 
 ## Verification
 
@@ -187,8 +194,10 @@ Round 6 (11 Dec, evening), Harry: "If a show folder is created but contains no i
 - C64: xcodebuild BUILD SUCCEEDED, one warning (Apple's metadata tool); `plutil -p` on the built Info.plist shows NSCalendarsFullAccessUsageDescription and version 0.4.0; `scripts/install.sh` 11 Dec 18:16 "Installed"; devicectl lists Crowd Camera 0.4.0 (5).
 - A4: `rg 'events\.(save|remove|commit)|EKEvent\(' App` finds nothing; `Diary` only calls calendars, predicateForEvents and events(matching:).
 - A5: `rg 'store\.delete' App` finds four calls: two behind confirmation dialogs (ReviewView), two guarded by `show.photos.isEmpty` (Show.start on a failed open, Show.stop).
-- C56: [DEFERRED-VERIFY] code read only (`Show.stop` deletes whenever the folder has no photos). `scripts/selftest.sh` on 0.4.0 was refused, the phone was locked. Follow up: run it with the phone unlocked and list the folders.
+- C56: `scripts/selftest.sh` on 0.4.1, 11 Dec 18:30: a show started and stopped 4 s in (Stop in 8 ms, longest screen stall 164 ms); the folder list by devicectl afterwards shows only the two 0.1.0 leftovers, so the empty show left no folder. "However long it ran" rests on the code: `Show.stop` has no time rule.
 - C60 to C63: not seen on the phone. Logic for C60 is in `ShowNameTests`; the rest is Harry's to try.
+- C69, C70: `scripts/test.sh` 11 Dec, 69 tests in 14 suites passed; xcodebuild BUILD SUCCEEDED, one warning (Apple's metadata tool); `scripts/install.sh` "Installed"; devicectl lists 0.4.1 (6); `SelfTest` calls `start(wait: 0)`.
+- C65 to C68: code read only; the countdown screen and a pause with the phone moved are Harry's to try.
 
 ## Remaining Work
 

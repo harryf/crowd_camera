@@ -13,7 +13,7 @@ enum SelfTest {
         dog.start()
         try? await Task.sleep(for: .seconds(1))
         say("start")
-        Task { await show.start() }
+        Task { await show.start(wait: 0) }
         try? await Task.sleep(for: .seconds(4))
         say("4 s in: phase \(show.phase), note '\(show.note)', longest stall \(dog.take()) ms")
         let before = Date()

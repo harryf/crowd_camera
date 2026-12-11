@@ -233,7 +233,7 @@
 
 <h2 id="framing">Zooming to the crowd</h2>
 <div class="meta"><span><b>Frameworks:</b> AVFoundation (<code>AVCaptureVideoDataOutput</code>), Vision (<code>VNDetectFaceRectanglesRequest</code>)</span><span><b>Code:</b> <a href="https://github.com/harryf/crowd_camera/blob/main/Sources/CrowdCore/Framing.swift">CrowdCore/Framing.swift</a>, <a href="https://github.com/harryf/crowd_camera/blob/main/App/Camera.swift">App/Camera.swift</a> (<code>watchFaces</code>)</span></div>
-<p>At Start, and again after every pause because people change seats, the app watches the picture for 12 seconds at 1x. About once a second a video frame goes to Vision's face detector and every face box is collected. <code>Framing.zoom</code> then asks: how far from the centre does the furthest face reach? Zoom is about the centre of the frame, so that one number decides it.</p>
+<p>A tap on Start first counts down (10 seconds unless changed under the gear, 0 to 60), so the phone can be put in its place when the button cannot be reached there; camera, microphone and the show's folder wait until the count is over, and Stop during it calls the start off. Resume after a pause counts down the same way, and the app then treats the phone as moved: the automatic level starts a new two minute learning from the line it had (<code>AutoLevel(start:)</code>), the music gate starts fresh, and seats get new numbers. Then, at Start and after every pause, the app watches the picture for 12 seconds at 1x. About once a second a video frame goes to Vision's face detector and every face box is collected. <code>Framing.zoom</code> then asks: how far from the centre does the furthest face reach? Zoom is about the centre of the frame, so that one number decides it.</p>
 <pre><code>zoom = 0.5 / (furthest reach from centre + 0.12 margin), held between 1 and 2.5</code></pre>
 <p>With fewer than two faces it stays at 1x. After the 12 seconds the video output is switched off again, so this costs almost no battery.</p>
 <h3>What to adjust</h3>
@@ -408,7 +408,7 @@ scripts/test.sh                                      # 56 tests</code></pre>
 </main>
 
 <footer>
-  <p>Crowd Camera 0.4.0, December 2026. Source: <a href="https://github.com/harryf/crowd_camera">github.com/harryf/crowd_camera</a>. Audience members are told when they buy tickets that photos may be taken, and photos are deleted on request.</p>
+  <p>Crowd Camera 0.4.1, December 2026. Source: <a href="https://github.com/harryf/crowd_camera">github.com/harryf/crowd_camera</a>. Audience members are told when they buy tickets that photos may be taken, and photos are deleted on request.</p>
 </footer>
 
 </body>

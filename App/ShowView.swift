@@ -39,6 +39,13 @@ struct ShowView: View {
                         .padding(10)
                         .background(.red.opacity(0.85), in: RoundedRectangle(cornerRadius: 8))
                 }
+                if show.phase == .countdown {
+                    Text("\(show.count)")
+                        .font(.system(size: 150, weight: .bold, design: .rounded).monospacedDigit())
+                        .foregroundStyle(.white)
+                        .accessibilityLabel("Starting in \(show.count) seconds")
+                    Spacer()
+                }
                 if show.active {
                     if !show.showTitle.isEmpty {
                         Text(show.showTitle).font(.footnote.weight(.semibold)).lineLimit(1)
@@ -48,7 +55,7 @@ struct ShowView: View {
                     Text(status).font(.subheadline.weight(.semibold))
                         .padding(.horizontal, 12).padding(.vertical, 6)
                         .background(.black.opacity(0.5), in: Capsule())
-                    meter
+                    if show.phase != .countdown { meter }
                 }
                 buttons
             }
@@ -84,6 +91,7 @@ struct ShowView: View {
     private var status: String {
         switch show.phase {
         case .idle: return ""
+        case .countdown: return "Put the phone in place. Stop calls it off."
         case .framing: return "Finding the crowd"
         case .paused: return "Paused"
         case .stopping: return "Stopping"
@@ -95,7 +103,7 @@ struct ShowView: View {
 
     private var topBar: some View {
         HStack(spacing: 14) {
-            if show.active {
+            if show.active, show.phase != .countdown {
                 Label("\(show.laughs)", systemImage: "face.smiling")
                 Label("\(show.kept)", systemImage: "photo.on.rectangle")
                 if show.hot { Image(systemName: "thermometer.high").foregroundStyle(.orange) }
@@ -225,6 +233,12 @@ struct SettingsView: View {
                     }
                 } header: { Text("Listening and framing") } footer: {
                     Text("Automatic learns the room for two minutes and keeps adjusting, so a cold first half and a loud second half both give photos. Automatic zoom looks at the crowd for 12 seconds at the start and after each pause.")
+                }
+                Section {
+                    Stepper(show.countdown == 0 ? "No countdown" : "Countdown \(show.countdown) s",
+                            value: $show.countdown, in: 0...Countdown.longest, step: 5)
+                } header: { Text("Start and Resume") } footer: {
+                    Text("After a tap on Start or Resume the app counts down before it opens the camera, so the phone can be put in its place first. Stop during the count calls it off. After a pause the app finds the crowd and learns the room again, in case the phone was moved.")
                 }
                 Section {
                     Stepper("Keep \(show.keepPerLaugh) per laugh", value: $show.keepPerLaugh, in: 1...6)

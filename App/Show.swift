@@ -6,7 +6,7 @@ import UIKit
 /// Runs a show: learns the room, hears a laugh, takes a burst, keeps the best.
 @MainActor
 final class Show: ObservableObject {
-    enum Phase { case idle, framing, running, paused, stopping }
+    enum Phase { case idle, countdown, framing, running, paused, stopping }
 
     @Published var phase = Phase.idle
     @Published var level = 0.0
@@ -28,6 +28,8 @@ final class Show: ObservableObject {
     @Published var zoomNow = 1.0
     /// Set when a show stops, so the screen can open its photos.
     @Published var finished: String?
+    /// Seconds left before the show begins, while the phone is being placed.
+    @Published var count = 0
 
     @AppStorage("sensitivity") var sensitivity: Sensitivity = .auto
     /// 0 means work it out from the faces.
@@ -38,6 +40,8 @@ final class Show: ObservableObject {
     /// Off unless asked for: the photos leave by the share sheet, and a copy
     /// in Photos is one more thing to clean up.
     @AppStorage("saveToPhotos") var saveToPhotos = false
+    /// Seconds between the tap on Start and the show beginning. 0 for none.
+    @AppStorage("countdown") var countdown = Countdown.usual
 
     let camera = Camera()
     let store: ShowStore
@@ -57,6 +61,8 @@ final class Show: ObservableObject {
     private var clockStart = Date()
     /// Photos kept since the last Start.
     private var added = 0
+    /// Goes up with every countdown, so a called off one knows it is over.
+    private var wave = 0
 
     /// Shots in one laugh: at least `fewest` even if the laugh is short,
     /// at most `most`, one every `gap`.
@@ -72,12 +78,17 @@ final class Show: ObservableObject {
 
     // MARK: start, pause, stop
 
-    func start() async {
+    /// `wait`: seconds to count down first; nil takes the setting.
+    func start(wait: Int? = nil) async {
         guard phase == .idle else { return }
         note = ""
         word = ""
         guard await Camera.allowed() else { note = "Camera access is off. Settings, Crowd Camera."; return }
         guard await Listener.allowed() else { note = "Microphone access is off. Settings, Crowd Camera."; return }
+        guard phase == .idle else { return }
+        // Time to put the phone in its place. Nothing is opened and no
+        // folder is made until the count is over.
+        guard await countDown(Countdown.clamp(wait ?? countdown)) else { return }
         // A show from the calendar goes on in its own folder if it was
         // started before; laughs and seats count on from there.
         let begun = store.begin(diary.show())
@@ -110,6 +121,28 @@ final class Show: ObservableObject {
         frame()
     }
 
+    /// Counts down from the phase it is called in (idle or paused) and comes
+    /// back to it. False when Stop called it off meanwhile.
+    private func countDown(_ seconds: Int) async -> Bool {
+        guard seconds > 0 else { return true }
+        wave += 1
+        let mine = wave
+        let before = phase
+        let end = Date().addingTimeInterval(Double(seconds))
+        phase = .countdown
+        UIApplication.shared.isIdleTimerDisabled = true
+        while true {
+            let left = Countdown.left(until: end, now: Date())
+            if left == 0 { break }
+            count = left
+            try? await Task.sleep(for: .milliseconds(100))
+            guard phase == .countdown, wave == mine else { return false }
+        }
+        count = 0
+        phase = before
+        return true
+    }
+
     func pause() {
         guard phase == .running || phase == .framing, let show = record else { return }
         close()
@@ -117,14 +150,36 @@ final class Show: ObservableObject {
         store.log(show, "pause", ["battery": battery])
     }
 
-    func resume() async {
-        guard phase == .paused, let show = record else { return }
+    /// `wait`: seconds to count down first; nil takes the setting.
+    func resume(wait: Int? = nil) async {
+        guard phase == .paused else { return }
+        guard await countDown(Countdown.clamp(wait ?? countdown)), phase == .paused, let show = record else { return }
+        // The phone may stand somewhere else now and the room has changed:
+        // what was learned before the pause is not trusted. The line starts
+        // where it was and is learned again, seats get new numbers, and
+        // `frame` below finds the crowd again.
+        if sensitivity == .auto { auto = AutoLevel(start: trigger.on) }
+        gate = MusicGate()
+        seats = Seats(first: Seats.next(after: show.photos))
         guard await open() else { return }
-        store.log(show, "resume", ["battery": battery])
+        store.log(show, "resume", ["battery": battery, "line": trigger.on])
         frame()
     }
 
     func stop() async {
+        if phase == .countdown {
+            // Nothing is open, so there is nothing to put away. Before a
+            // show that is back to the start; after a pause, back to paused.
+            count = 0
+            if record == nil {
+                phase = .idle
+                UIApplication.shared.isIdleTimerDisabled = false
+                word = "Start called off."
+            } else {
+                phase = .paused
+            }
+            return
+        }
         guard phase != .idle, phase != .stopping, var show = record else { return }
         let wasPaused = phase == .paused
         // The screen answers at once; the last burst may still be judged.
