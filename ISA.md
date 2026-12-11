@@ -1,6 +1,6 @@
 ---
 phase: climbing
-progress: 17/36
+progress: 21/37
 task: iPhone app photographing the laughing audience at shows
 slug: crowd-camera
 project: crowd-camera
