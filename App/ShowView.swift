@@ -4,6 +4,10 @@ import SwiftUI
 
 /// The show screen: the picture, three buttons, and a black screen once the
 /// show runs. Everything else is behind the two icons at the top.
+///
+/// The screen is three fixed bands (top bar, status with the meter, buttons)
+/// and one middle that takes what is left. Things come and go inside their
+/// band, so nothing pushes the buttons around.
 struct ShowView: View {
     @EnvironmentObject private var show: Show
     @EnvironmentObject private var store: ShowStore
@@ -25,41 +29,14 @@ struct ShowView: View {
                 .ignoresSafeArea()
                 .opacity(show.phase == .running || show.phase == .framing ? 1 : 0.2)
 
-            VStack(spacing: 14) {
-                topBar
-                Spacer()
-                if !show.active, !show.word.isEmpty {
-                    Text(show.word).font(.subheadline.weight(.semibold))
-                        .padding(.horizontal, 12).padding(.vertical, 6)
-                        .background(.black.opacity(0.5), in: Capsule())
-                }
-                if !show.note.isEmpty {
-                    Text(show.note)
-                        .font(.callout.weight(.semibold))
-                        .padding(10)
-                        .background(.red.opacity(0.85), in: RoundedRectangle(cornerRadius: 8))
-                }
-                if show.phase == .countdown {
-                    Text("\(show.count)")
-                        .font(.system(size: 150, weight: .bold, design: .rounded).monospacedDigit())
-                        .foregroundStyle(.white)
-                        .accessibilityLabel("Starting in \(show.count) seconds")
-                    Spacer()
-                }
-                if show.active {
-                    if !show.showTitle.isEmpty {
-                        Text(show.showTitle).font(.footnote.weight(.semibold)).lineLimit(1)
-                            .padding(.horizontal, 12).padding(.vertical, 4)
-                            .background(.black.opacity(0.5), in: Capsule())
-                    }
-                    Text(status).font(.subheadline.weight(.semibold))
-                        .padding(.horizontal, 12).padding(.vertical, 6)
-                        .background(.black.opacity(0.5), in: Capsule())
-                    if show.phase != .countdown { meter }
-                }
+            VStack(spacing: 10) {
+                topBar.frame(height: Brand.touch)
+                middle.frame(maxWidth: .infinity, maxHeight: .infinity)
+                statusRow.frame(minHeight: 34)
+                meter.opacity(meterShown ? 1 : 0)
                 buttons
             }
-            .padding()
+            .padding(.horizontal, Brand.pad).padding(.top, 10).padding(.bottom, 12)
 
             if dark { darkScreen }
         }
@@ -85,50 +62,45 @@ struct ShowView: View {
         }
         .sheet(isPresented: $settingsOpen) { SettingsView() }
         .sheet(isPresented: $showsOpen) { ShowsView() }
-        .sheet(item: $review) { shown in NavigationStack { ReviewView(showID: shown.id) } }
+        .sheet(item: $review) { shown in NavigationStack { ReviewView(showID: shown.id, closes: true) } }
     }
 
-    private var status: String {
+    private var status: (text: String, tone: Tone) {
         switch show.phase {
-        case .idle: return ""
-        case .countdown: return "Put the phone in place. It starts once it stands still."
-        case .framing: return show.moving ? "Moved, waiting" : "Finding the crowd"
-        case .paused: return "Paused"
-        case .stopping: return "Stopping"
+        case .idle: return ("", .quiet)
+        case .countdown: return ("Put the phone in place. It starts once it stands still.", .loud)
+        case .framing: return show.moving ? ("Moved, waiting", .wait) : ("Finding the crowd", .wait)
+        case .paused: return ("Paused", .quiet)
+        case .stopping: return ("Stopping", .quiet)
         case .running:
-            if show.moving { return "Moved, waiting" }
-            if show.music { return "Music, waiting" }
-            return show.learning ? "Learning the room" : (show.laughing ? "Laugh" : "Listening")
+            if show.moving { return ("Moved, waiting", .wait) }
+            if show.music { return ("Music, waiting", .wait) }
+            if show.learning { return ("Learning the room", .wait) }
+            return show.laughing ? ("Laugh", .loud) : ("Listening", .good)
         }
     }
+
+    // MARK: top band
 
     private var topBar: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: Brand.gap) {
             if show.active, show.phase != .countdown {
-                Label("\(show.laughs)", systemImage: "face.smiling")
-                Label("\(show.kept)", systemImage: "photo.on.rectangle")
-                if show.hot { Image(systemName: "thermometer.high").foregroundStyle(.orange) }
-                Label("\(Int((show.battery * 100).rounded()))%", systemImage: batteryIcon)
-                    .foregroundStyle(show.battery < 0.2 ? .red : .white)
-            } else {
-                Text("Crowd Camera").font(.headline)
+                Chip(icon: "face.smiling", text: "\(show.laughs)")
+                    .accessibilityLabel("\(show.laughs) laughs")
+                Chip(icon: "photo.on.rectangle", text: "\(show.kept)")
+                    .accessibilityLabel("\(show.kept) photos")
+                Chip(icon: batteryIcon, text: "\(Int((show.battery * 100).rounded()))%",
+                     tone: show.battery < 0.2 && !show.charging ? .bad : .plain)
+                    .accessibilityLabel("Battery \(Int((show.battery * 100).rounded())) percent")
+                if show.hot { Chip(icon: "thermometer.high", text: "Hot", tone: .wait) }
             }
-            Spacer()
+            Spacer(minLength: 0)
             if show.phase == .running || show.phase == .framing {
-                Button { show.shootNow() } label: { Image(systemName: "camera") }
-                    .accessibilityLabel("Take a photo now")
+                RoundIcon(icon: "camera.fill", label: "Take a photo now") { show.shootNow() }
             }
-            Button { showsOpen = true } label: { Image(systemName: "photo.stack") }
-                .accessibilityLabel("Shows and photos")
-            Button { settingsOpen = true } label: { Image(systemName: "gearshape") }
-                .accessibilityLabel("Settings")
+            RoundIcon(icon: "photo.stack", label: "Shows and photos") { showsOpen = true }
+            RoundIcon(icon: "gearshape.fill", label: "Settings") { settingsOpen = true }
         }
-        .font(.headline.monospacedDigit())
-        .labelStyle(.titleAndIcon)
-        .lineLimit(1)
-        .foregroundStyle(.white)
-        .padding(.horizontal, 14).padding(.vertical, 10)
-        .background(.black.opacity(0.5), in: Capsule())
     }
 
     private var batteryIcon: String {
@@ -142,54 +114,102 @@ struct ShowView: View {
         }
     }
 
+    // MARK: middle
+
+    /// The part that gives: the count before a show, the name of the app
+    /// when nothing runs, and the bare picture during a show.
+    @ViewBuilder private var middle: some View {
+        switch show.phase {
+        case .countdown: CountRing(count: show.count, from: max(show.countdown, show.count, 1))
+        case .idle: lockup
+        default: Color.clear
+        }
+    }
+
+    private var lockup: some View {
+        HStack(spacing: 14) {
+            Image("Logo").resizable().scaledToFit().frame(width: 64, height: 64).clipShape(Circle())
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Crowd Camera").font(Brand.poster(36)).textCase(.uppercase).kerning(0.8)
+                    .foregroundStyle(Brand.cream)
+                Text("Hears the laugh, takes the photo.").font(.subheadline).foregroundStyle(Brand.muted)
+            }
+            .lineLimit(1).minimumScaleFactor(0.6)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    // MARK: status band
+
+    private var statusRow: some View {
+        HStack(spacing: 10) {
+            if !show.note.isEmpty {
+                NoteBanner(text: show.note)
+            } else if show.active {
+                StatusPill(text: status.text, tone: status.tone)
+            } else if !show.word.isEmpty {
+                StatusPill(text: show.word, tone: .good)
+            } else {
+                Text("Stand the phone on its side, facing the crowd. Then Start.")
+                    .font(.subheadline).foregroundStyle(Brand.muted).lineLimit(1).minimumScaleFactor(0.7)
+            }
+            Spacer(minLength: 0)
+            if show.active, !show.showTitle.isEmpty {
+                Text(show.showTitle).font(Brand.poster(17)).textCase(.uppercase).kerning(0.5)
+                    .foregroundStyle(Brand.cream).lineLimit(1)
+                    .padding(.horizontal, 12).padding(.vertical, 6)
+                    .background(Brand.glass, in: Capsule())
+            }
+        }
+        .animation(.easeOut(duration: 0.2), value: status.text)
+    }
+
+    private var meterShown: Bool { show.phase == .running || show.phase == .framing || show.phase == .paused }
+
     /// The room's laugh level against the line that sets the camera off.
     private var meter: some View {
         GeometryReader { box in
             ZStack(alignment: .leading) {
-                Capsule().fill(.white.opacity(0.2))
-                Capsule().fill(show.laughing ? Color.yellow : Color.white)
-                    .frame(width: max(6, box.size.width * show.level))
-                Rectangle().fill(.red).frame(width: 2)
-                    .offset(x: box.size.width * show.line)
+                Capsule().fill(Brand.glass).overlay { Capsule().strokeBorder(Brand.faint, lineWidth: 1) }
+                    .frame(height: 8)
+                Capsule().fill(show.laughing ? Brand.yellow : Brand.cream)
+                    .frame(width: max(8, box.size.width * show.level), height: 8)
+                RoundedRectangle(cornerRadius: 1.5).fill(Brand.red).frame(width: 3, height: 14)
+                    .offset(x: box.size.width * show.line - 1.5)
             }
+            .frame(height: 14)
         }
-        .frame(height: 8)
+        .frame(height: 14)
         .animation(.linear(duration: 0.2), value: show.level)
         .accessibilityLabel("Laugh level")
     }
 
+    // MARK: buttons
+
     private var buttons: some View {
         HStack(spacing: 12) {
-            big("Start", color: .yellow, on: show.phase == .idle) { Task { await show.start() } }
-            big(show.phase == .paused ? "Resume" : "Pause", color: .white,
-                on: show.phase == .running || show.phase == .paused || show.phase == .framing) {
-                if show.phase == .paused { Task { await show.resume() } } else { show.pause() }
+            BigButton(title: "Start", icon: "play.fill", on: show.phase == .idle) { Task { await show.start() } }
+            if show.phase == .paused {
+                BigButton(title: "Resume", icon: "play.fill") { Task { await show.resume() } }
+            } else {
+                BigButton(title: "Pause", icon: "pause.fill", kind: .quiet,
+                          on: show.phase == .running || show.phase == .framing) { show.pause() }
             }
-            big("Stop", color: .red, on: show.active && show.phase != .stopping) { Task { await show.stop() } }
+            BigButton(title: "Stop", icon: "stop.fill", kind: .danger,
+                      on: show.active && show.phase != .stopping) { Task { await show.stop() } }
         }
-    }
-
-    private func big(_ title: String, color: Color, on: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(.title3.weight(.bold))
-                .frame(maxWidth: .infinity, minHeight: 64)
-                .background(color.opacity(on ? 1 : 0.25), in: RoundedRectangle(cornerRadius: 16))
-                .foregroundStyle(.black)
-        }
-        .disabled(!on)
     }
 
     /// Black screen for the show: saves the battery and does not light the room.
     private var darkScreen: some View {
         ZStack {
             Color.black.ignoresSafeArea()
-            VStack(spacing: 8) {
-                Text("\(show.laughs) laughs, \(show.kept) photos")
+            VStack(spacing: 6) {
+                Text("\(show.laughs) laughs, \(show.kept) photos").font(Brand.poster(22)).textCase(.uppercase).kerning(0.6)
                 Text("Tap to wake").font(.footnote)
             }
-            .font(.headline.monospacedDigit())
-            .foregroundStyle(.white.opacity(0.28))
+            .monospacedDigit()
+            .foregroundStyle(Brand.cream.opacity(0.28))
         }
         .onTapGesture {
             lastTouch = Date()
@@ -208,6 +228,35 @@ struct ShowView: View {
             screen.brightness = before
             brightnessBefore = nil
         }
+    }
+}
+
+/// The count before a show, with a ring that empties. It sizes itself to
+/// the room it is given, so it can never push its neighbours away.
+struct CountRing: View {
+    let count: Int
+    let from: Int
+
+    var body: some View {
+        GeometryReader { box in
+            let side = min(box.size.width, box.size.height)
+            ZStack {
+                Circle().stroke(Brand.faint, lineWidth: 6)
+                Circle().trim(from: 0, to: CGFloat(count) / CGFloat(max(1, from)))
+                    .stroke(Brand.yellow, style: StrokeStyle(lineWidth: 6, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                    .animation(.linear(duration: 1), value: count)
+                Text("\(count)").font(Brand.poster(side * 0.56)).monospacedDigit()
+                    .foregroundStyle(Brand.cream)
+                    .contentTransition(.numericText(countsDown: true))
+                    .animation(.easeOut(duration: 0.25), value: count)
+            }
+            .padding(3)
+            .frame(width: side, height: side)
+            .position(x: box.size.width / 2, y: box.size.height / 2)
+        }
+        .accessibilityElement()
+        .accessibilityLabel("Starting in \(count) seconds")
     }
 }
 
@@ -273,6 +322,9 @@ struct SettingsView: View {
                     Toggle("Record the room sound", isOn: $show.recordSound)
                 } footer: {
                     Text("Off, the photos stay in the app until you share or delete them. On, they are also copied into the folder Crowd Camera in Photos, one album per show. The sound is kept in the Files app for tuning.")
+                }
+                Section {
+                    LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
                 }
             }
             .navigationTitle("Settings")

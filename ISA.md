@@ -1,12 +1,12 @@
 ---
 phase: climbing
-progress: 50/84
+progress: 53/91
 task: iPhone app photographing the laughing audience at shows
 slug: crowd-camera
 project: crowd-camera
 started: 2026-12-11T11:45:00+01:00
 updated: 2026-12-11T18:50:00+01:00
-iteration: 6
+iteration: 7
 ---
 
 ## Problem
@@ -124,6 +124,13 @@ Round 6 (11 Dec, evening), Harry: "If a show folder is created but contains no i
 - [x] C77: The motion sensors answer on Harry's phone without a permission prompt. Probe: `scripts/selftest.sh`.
 - [x] C78: A photo turned 5 degrees comes back level with no empty corners, and face boxes follow. Probe: lab export read by eye; `LevelTests`.
 - [x] C79: Version 0.5.0 compiles with no warnings from our code and is on the phone; old show files still read. Probe: xcodebuild; install; `PositionTests`.
+- [x] C80: On the show screen the three buttons and the top bar sit in the same place in every state, the count included. Probe: `scripts/tour.sh`, pictures of idle, count, listening, laugh, moved, paused and note read side by side.
+- [x] C81: The app has a design system in the repo (`App/Design.swift`, `DESIGN.md`) and no screen writes its own colour. Probe: rg for colour literals in `App/` outside `Design.swift`.
+- [x] C82: Shows, one show and one photo read well upright and on their side with made-up shows: nothing cut off, photos on the first screen. Probe: `scripts/tour.sh` pictures read.
+- [ ] C83: Select in a show lets Harry share or delete several photos, and delete asks first. Probe: Harry's hands.
+- [ ] C84: In one photo a swipe goes to the next, delete moves on to the neighbour, and the look sheet opens and changes the photo. Probe: Harry's hands.
+- [ ] C85: The new show screen reads well over the live camera picture in a dark room. Probe: Harry's eyes at a show or in a dim room.
+- [ ] C86: The review that opens after Stop has Done and closes. Probe: Harry's hands.
 - [x] A4: Anti: the app only reads the calendar. It never writes, changes or deletes an event. Probe: rg for writes on the event store.
 - [x] A5: Anti: a folder that holds photos is never deleted without Harry confirming. Probe: read of every `store.delete` call.
 
@@ -172,6 +179,7 @@ Round 6 (11 Dec, evening), Harry: "If a show folder is created but contains no i
 - 2026-12-11 Ads: 90 days of results read with meta-insights (read only), 26 ads with 40 or more landing page views. By eye the cheapest show three or more laughing with the room behind, the dearest one or two close faces. No face measure of ours predicts cost; faces in frame leans the right way (rho 0.29). Score changed on Harry's rule and the eye check, not on a proven fit. Figures stay out of the public repo.
 - 2026-12-11 Same person: no public face recognition on iOS, and none wanted. The phone stands still, so seat position is identity. A photo's stars are its up to two best laughing faces; each kept photo fades its stars by 1/(1 + 0.35 n), not under 0.4. Faded worth is what is stored per face, so the crop follows fresh faces.
 - 11 Dec, countdown: Harry asked for a wait after Start (default 10 s, 0 to 60) and then the same after Pause, with the settings learned again because the phone may have been moved. One setting serves both. Stop during a Resume count goes back to paused, not to the end of the show, so one meaning holds: Stop calls the count off. After a pause the level keeps its line as the starting point and learns for two minutes again; a full reset to the default line would throw away what the first half taught. No camera picture during the count: the phone is being carried.
+- 11 Dec, look and feel (Harry: review the UI, improve it, nothing too major; the count pushes the buttons down; the gallery must be friendly; put the design system in the repo). Kept: three buttons, what each screen does, system form for settings. System font in heavy condensed capitals stands in for the website's Anton, so no font file is downloaded or bundled. No haptics, because a buzz would read as a move. Sharing a few chosen photos does not mark the show as shared. Deleting one photo in the pager stays without a question (as before); deleting several asks. Screens are checked by a tour that draws made-up crowds, so no audience photo enters the repo. No simulator: none is installed and the download is large.
 - 11 Dec, motion (Harry asked whether motion and compass could help; he said go on motion, no compass). The compass is left out: magnets in speakers and metal stands, and the gyroscope already gives the turn. A turn is measured across one movement (facing just before the first rough reading against facing once it stands), so gyroscope drift over a long show cannot fake a move. All lines are guesses until a show's log is read: rough 0.25 rad/s or 0.12 g (blur of about a dozen pixels at 1/60 s), quiet 0.06 and 0.04, calm 2 s, new place at 3 degrees or a carry of 5 s with a 0.5 rad/s swing. Thumping without turning never makes a new place. A moved phone keeps its audio level (the level follows the room by itself); a pause still learns it again. If the sensors fall silent while the phone counts as moving, photos start again after 3 s. Straightening is tied to the look's crop switch and to tilts of 0.3 to 8 degrees; no own switch, because a new field in `Look` would break saved shows. No second look by Max: nothing public beyond docs and no new delete.
 
 ## Verification
@@ -211,6 +219,9 @@ Round 6 (11 Dec, evening), Harry: "If a show folder is created but contains no i
 - C76, C78, C79: `scripts/test.sh` 11 Dec 18:45, 83 tests in 17 suites passed (`MotionTests` 8, `LevelTests` 4, `PositionTests` 2); `crowdlab look --tilt 5` on IMG_4472 turned 5 degrees counter-clockwise by sips: the export is level, no black corners, read by eye; xcodebuild BUILD SUCCEEDED, one warning (Apple's metadata tool); `scripts/install.sh` "Installed".
 - C77: `scripts/selftest.sh` on 0.5.0, 11 Dec 18:42: "motion: 80 readings, still for 4.0 s, tilt unknown" (the phone lay flat), Stop in 7 ms, longest stall 164 ms. No usage text for motion is in the Info.plist and the readings came.
 - C71 to C75: not seen. The sign of the tilt on the phone rests on reasoning about Core Motion's axes; the lab only proves the turn back once the tilt is right.
+- C80, C82: `scripts/tour.sh` on the phone, 11 Dec about 19:30, before (0.5.0 screens, `lab-out/tour-before`) and after (`lab-out/tour-after`), 19 pictures each, read as contact sheets. Before: at the count the top bar was off the top and the buttons off the bottom of the 812 by 375 screen. After: buttons and top bar at the same height in all eleven show screen states; show cards, one show (upright and two columns sideways) and one photo with nothing cut off but the look's summary on the narrow sideways column.
+- C81: rg for `Color(red`, `.yellow`, `.red`, `.white` and hex in `App/` outside `Design.swift`, see the run of 11 Dec; black stays as `Color.black` on the show screen on purpose.
+- C83 to C86: not seen; the tour cannot tap.
 
 ## Remaining Work
 

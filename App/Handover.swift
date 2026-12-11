@@ -51,8 +51,10 @@ final class Handover: ObservableObject {
                               : "\(show.saved.count) saved, \(failed) failed"
     }
 
-    /// The share sheet reported that the photos went somewhere.
-    func sent(_ id: String) {
+    /// The share sheet reported that the photos went somewhere. Only a
+    /// whole show counts as shared; a few chosen photos do not.
+    func sent(_ id: String, whole: Bool = true) {
+        guard whole else { message = "Shared."; return }
         guard var show = store.show(id) else { return }
         show.shared = Date()
         store.save(show)
@@ -60,17 +62,18 @@ final class Handover: ObservableObject {
     }
 
     /// Finished photos as files in a temporary folder, for the share sheet.
-    /// Nothing goes into the Photos library on this way out.
-    func files(_ id: String) async -> [URL] {
+    /// Nothing goes into the Photos library on this way out. `only`: these
+    /// photos and no others; each keeps its number in the show.
+    func files(_ id: String, only: Set<String>? = nil) async -> [URL] {
         guard !busy, let show = store.show(id) else { return [] }
-        busy = true; done = 0; total = show.photos.count; message = ""
+        busy = true; done = 0; total = only?.count ?? show.photos.count; message = ""
         defer { busy = false }
         let folder = store.shareFolder(show)
         try? FileManager.default.removeItem(at: folder)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         var urls: [URL] = []
         let ordered = show.photos.sorted { $0.taken < $1.taken }
-        for (index, photo) in ordered.enumerated() {
+        for (index, photo) in ordered.enumerated() where only?.contains(photo.id) ?? true {
             if let jpeg = await finished(photo, in: show) {
                 let number = String(index + 1).leftPadded(3)
                 let score = String(Int((min(0.99, photo.score) * 100).rounded())).leftPadded(2)

@@ -8,11 +8,14 @@ import UIKit
 @MainActor
 final class ShowStore: ObservableObject {
     @Published private(set) var shows: [ShowRecord] = []
-    private let root = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+    private let root: URL
     private var logs: [String: FileHandle] = [:]
     private let thumbs = NSCache<NSString, UIImage>()
 
-    init() {
+    /// `root`: where the shows live; Documents unless the screenshot tour
+    /// brings its own shelf.
+    init(root: URL? = nil) {
+        self.root = root ?? FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
         reload()
         // Share copies of an earlier run: the share sheet is long gone.
         let temp = FileManager.default.temporaryDirectory

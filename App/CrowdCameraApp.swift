@@ -39,7 +39,7 @@ struct CrowdCameraApp: App {
     @StateObject private var diary: Diary
 
     init() {
-        let store = ShowStore()
+        let store = ShowStore(root: Tour.wanted ? Tour.shelf() : nil)
         _store = StateObject(wrappedValue: store)
         let diary = Diary()
         _diary = StateObject(wrappedValue: diary)
@@ -49,14 +49,16 @@ struct CrowdCameraApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ShowView()
+            Group {
+                if Tour.wanted { TourView() } else { ShowView() }
+            }
                 .environmentObject(store)
                 .environmentObject(show)
                 .environmentObject(handover)
                 .environmentObject(diary)
                 .preferredColorScheme(.dark)
                 .persistentSystemOverlays(.hidden)
-                .tint(.yellow)
+                .tint(Brand.yellow)
                 .task { if SelfTest.wanted { await SelfTest.run(show) } }
         }
     }

@@ -11,6 +11,7 @@ Harry has no paid Apple developer account. The app is signed with his free Apple
 | What done means, open claims, decisions and why | `ISA.md` |
 | How to use the app at a show | `README.md` |
 | How each algorithm works and what to tune | `docs/index.html` (live at https://harryf.github.io/crowd_camera/) |
+| How the app looks: colours, type, parts, screen layouts | `DESIGN.md`, code in `App/Design.swift` |
 
 ## Layout
 
@@ -36,6 +37,7 @@ swift run crowdlab faces <photo>... --detail      # score photos
 swift run crowdlab look <photo> --out x.jpg       # finish a photo (crop, look, labels)
 scripts/install.sh                                # build, sign, install on the plugged in iPhone
 scripts/selftest.sh                               # phone unlocked: start a show, stop at 4 s, print stop time and screen stalls
+scripts/tour.sh [folder]                          # phone unlocked: a picture of every screen with made-up shows, copied to lab-out/tour
 
 # compile check for iOS without a phone
 DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcodebuild \
@@ -62,11 +64,14 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcodebuild \
 - No face recognition and nothing stored about who a person is. People are told apart by seat position inside one show only.
 - Ad spend and cost figures from the Meta readouts stay out of this repo and its page. Say which way a result points, not the money.
 - Nothing on the main thread may wait for the camera or the microphone (`queue.sync`, `setActive`): Stop has to answer at once.
+- Screens take colours, sizes and parts from `App/Design.swift` and write none of their own. A new one goes into `Brand` and `DESIGN.md` first.
+- The show screen is fixed bands (see `DESIGN.md`): nothing may change the place of the three buttons. After a change to a screen run `scripts/tour.sh` and read the pictures.
+- No haptics: a buzz shakes the phone and `Steady` reads it as a move.
 - No em dashes anywhere. Short sentences, plain words.
 
 ## What I can and cannot verify
 
-I can run the tests, the lab, an iOS compile, an install and a launch (`xcrun devicectl`). With the phone unlocked, `scripts/selftest.sh` runs a start and stop on it and prints timings, and `devicectl device copy from --domain-type appDataContainer` reads a show's `log.jsonl`. I cannot see the phone's screen or hear the room. Anything about screens, permissions, capture, rotation or battery is Harry's to confirm; say so and keep the claim open in `ISA.md`.
+I can run the tests, the lab, an iOS compile, an install and a launch (`xcrun devicectl`). With the phone unlocked, `scripts/selftest.sh` runs a start and stop on it and prints timings, `scripts/tour.sh` brings back a picture of every screen and state (made-up shows, no live camera picture, no sheets that open on a tap), and `devicectl device copy from --domain-type appDataContainer` reads a show's `log.jsonl`. Beyond the tour's pictures I cannot see the phone's screen, and I cannot hear the room. Anything about screens, permissions, capture, rotation or battery is Harry's to confirm; say so and keep the claim open in `ISA.md`.
 
 ## Test material on Harry's Mac
 
@@ -75,6 +80,8 @@ I can run the tests, the lab, an iOS compile, an install and a launch (`xcrun de
 - Ad results: `bun script/meta-insights.ts --days 90` in `~/Code/personal/inyourfacecomedy` (read only) writes `script/meta-out/insights-<date>.json`; ad pictures are in `meta-ads/creative/bank/<set>/<id>-post.png`, their photos named in `meta-ads/bank/*.yml`.
 
 ## State on 11 December 2026
+
+Version 0.6.0 is a new look on the same workings (`App/Design.swift`, `DESIGN.md`): show screen in fixed bands so the count no longer pushes the buttons off the screen (Harry's finding), status pill with a colour per state, shows as cards that say where the photos are, one show with the photos first and Select for sharing or deleting several, one photo as a swipe-through pager, two columns when the phone is on its side. `App/Tour.swift` and `scripts/tour.sh` take the pictures; before and after were read. Harry's phone runs with Display Zoom, so the screen is 812 by 375 points, not 932 by 430. Not seen: anything that opens on a tap (Select, the look sheet, the pager's swipe and delete), `ISA.md` C83 to C86.
 
 Version 0.5.0 adds motion sensing (Core Motion, no compass; `Steady`, `Level`, `Position` in `Steady.swift`, `App/Mover.swift`): the show begins once the phone has stood still for 3 s after Start or Resume (the countdown is the longest wait), photos wait while the phone is moved, a new angle gets seats and framing learned again and a new position number on its photos, and a crooked phone's photos are straightened by the look. The self-test on the phone showed the sensors answering without a permission prompt. Every line in `Steady` is a first guess; the show log has `moved`, `settled`, `new_place` and the shaking in each `health` note. Not seen: `ISA.md` C71 to C75.
 
