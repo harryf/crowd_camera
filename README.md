@@ -62,6 +62,7 @@ Each show is also a folder in the Files app (On My iPhone, Crowd Camera) with th
 | `swift run crowdlab auto <csv>` | replays the automatic laugh level over a `listen --csv` file |
 | `swift run crowdlab look <photo> --out <file>` | finishes a photo the way the phone does |
 | `scripts/install.sh` | builds and installs on the phone |
+| `scripts/icon.sh <logo.png>` | draws the app icon (camera with the logo as lens); needs ImageMagick |
 | `scripts/tour.sh` | phone unlocked: takes a picture of every screen with made-up shows, into `lab-out/tour` |
 
 ## How it is built

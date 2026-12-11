@@ -112,6 +112,12 @@ Either way up. Upright it is one column; on its side the show is on the left and
 
 The pictures in these screenshots are drawn by the app's tour, not taken at a show.
 
+## App icon
+
+A cream camera on the dark background, with the round IN YOUR FACE logo as its lens, a yellow flash window and a red dot. It says what the app is (a camera) and whose it is in one picture, and uses only colours from the table above. `scripts/icon.sh <logo.png>` draws it with ImageMagick from a square picture of the logo and writes the 1024 px file into the asset catalog.
+
+![App icon](docs/design/icon.png)
+
 ## Checking a change
 
 `scripts/tour.sh` runs the app on the plugged in, unlocked phone with made-up shows, takes a picture of every screen and state and copies them to `lab-out/tour/`. Look at them before and after a change to a screen. The tour has its own shelf in the caches folder and does not touch real shows.

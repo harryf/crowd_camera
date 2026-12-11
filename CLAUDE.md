@@ -37,6 +37,7 @@ swift run crowdlab faces <photo>... --detail      # score photos
 swift run crowdlab look <photo> --out x.jpg       # finish a photo (crop, look, labels)
 scripts/install.sh                                # build, sign, install on the plugged in iPhone
 scripts/selftest.sh                               # phone unlocked: start a show, stop at 4 s, print stop time and screen stalls
+scripts/icon.sh <logo.png>                        # draw the app icon again from the round logo (ImageMagick)
 scripts/tour.sh [folder]                          # phone unlocked: a picture of every screen with made-up shows, copied to lab-out/tour
 
 # compile check for iOS without a phone
