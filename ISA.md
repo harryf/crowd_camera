@@ -1,6 +1,6 @@
 ---
 phase: climbing
-progress: 21/37
+progress: 24/40
 task: iPhone app photographing the laughing audience at shows
 slug: crowd-camera
 project: crowd-camera
@@ -77,6 +77,9 @@ Choosing, cropping or captioning photos for ads (the bank tools do that). Import
 - [ ] C34: A show past its limit holds exactly the limit (after: C24).
 - [ ] Antecedent C35: Photos finished with Club read as a night at a comedy club to Harry, not as a photo shoot (after: C29).
 - [x] A2: Anti: nothing is deleted from the Photos library without iOS asking Harry first.
+- [x] C36: `CLAUDE.md` tells a new session the layout, commands, rules and state.
+- [x] C37: The repo is public at github.com/harryf/crowd_camera with main pushed.
+- [x] C38: https://harryf.github.io/crowd_camera/ explains the app and each algorithm, names the iOS frameworks, says what to tune, and every code link resolves.
 
 ## Not yet specified
 
@@ -130,6 +133,7 @@ Choosing, cropping or captioning photos for ads (the bank tools do that). Import
 - C23: mdls on an export: kMDItemKeywords, kMDItemDescription, kMDItemLatitude.
 - C24: xcodebuild BUILD SUCCEEDED; devicectl lists Crowd Camera 0.2.0 (2).
 - A2: rg deleteAssets: one call, in PhotoAlbum.remove, which iOS confirms.
+- C36 to C38: `gh repo view`: PUBLIC, main; live page read in Chrome at 1280 px and in 390 px frames, no sideways scroll, no console errors; 25 code links return 200.
 
 ## Remaining Work
 
