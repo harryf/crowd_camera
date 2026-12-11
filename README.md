@@ -55,4 +55,4 @@ Each show is also a folder in the Files app (On My iPhone, Crowd Camera) with th
 
 `Sources/CrowdCore` holds the logic and runs on both Mac and phone: `RoomSound` (Apple's sound classifier reduced to laugh, cheer, speech), `LaughTrigger` (start and end of a laugh), `FaceScorer` (Apple Vision lip landmarks: mouth opening and width per face), `BurstPicker` (which shots to keep), `AutoLevel` (learns the room), `Framing` (zoom to fit the crowd), `LookEngine` (crop, look, labels) and `ShowRecord` (a show's index and its photo limit). `App/` is the phone side: `Camera`, `Listener`, `ShowStore`, `Locator`, `PhotoAlbum`, `Handover` (Photos and AirDrop), `Show` (the glue) and the screens. The Xcode project compiles both folders as they are; a new Swift file needs no project edit.
 
-Claims and evidence are in `ISA.md`.
+How each algorithm works, which iOS frameworks it uses and what to tune: https://harryf.github.io/crowd_camera/ (source `docs/index.html`). Notes for developing with Claude Code are in `CLAUDE.md`. Claims and evidence are in `ISA.md`.

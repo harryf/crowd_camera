@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crowd Camera: how it works</title>
+<meta name="description" content="An iPhone app that photographs a comedy audience when it laughs. What it does, the algorithms inside, the iOS frameworks used and what to tune.">
+<link rel="icon" href="icon.png">
+<style>
+  :root {
+    --bg: #fbfaf7; --ink: #1c1b19; --soft: #5d5a55; --line: #dedad2; --card: #ffffff;
+    --red: #c8161d; --yellow: #f7c21a; --code: #f1eee7; --link: #a3141a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #121211; --ink: #efece6; --soft: #a8a39a; --line: #33312d; --card: #1b1a18;
+            --red: #ff5a5f; --yellow: #f7c21a; --code: #24221f; --link: #ff8a8d; }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 17px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif; }
+  main, header.top, footer { max-width: 54rem; margin: 0 auto; padding: 0 1.25rem; }
+  header.top { padding-top: 2.5rem; display: flex; gap: 1.25rem; align-items: center; }
+  header.top img { width: 84px; height: 84px; border-radius: 19px; flex: none; }
+  h1 { font-size: 2.1rem; line-height: 1.15; margin: 0 0 .3rem; letter-spacing: -.01em; }
+  .lede { color: var(--soft); margin: 0; }
+  h2 { font-size: 1.45rem; margin: 3rem 0 .6rem; padding-top: 1rem; border-top: 3px solid var(--yellow); }
+  h3 { font-size: 1.08rem; margin: 1.6rem 0 .3rem; }
+  p { margin: .6rem 0; }
+  a { color: var(--link); text-underline-offset: 2px; }
+  code { background: var(--code); padding: .08em .35em; border-radius: 4px; font: .88em ui-monospace, SFMono-Regular, Menlo, monospace; }
+  pre { background: var(--code); padding: .9rem 1rem; border-radius: 6px; overflow-x: auto; font: .85rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  pre code { background: none; padding: 0; font: inherit; }
+  nav.toc { margin: 1.6rem 0 0; padding: .9rem 1.1rem; background: var(--card); border: 1px solid var(--line); border-radius: 6px; }
+  nav.toc ol { margin: 0; padding-left: 1.2rem; columns: 2; column-gap: 2rem; }
+  nav.toc li { margin: .15rem 0; break-inside: avoid; }
+  .tablewrap { overflow-x: auto; margin: .9rem 0; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; }
+  th, td { text-align: left; padding: .5rem .7rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; color: var(--soft); }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .meta { display: flex; flex-wrap: wrap; gap: .4rem 1.2rem; margin: .5rem 0 .8rem; font-size: .9rem; color: var(--soft); }
+  .meta b { color: var(--ink); font-weight: 600; }
+  .note { border-left: 4px solid var(--red); background: var(--card); padding: .7rem 1rem; margin: 1rem 0; border-radius: 0 6px 6px 0; }
+  .flow { margin: 1.2rem 0; overflow-x: auto; }
+  .flow svg { display: block; min-width: 640px; width: 100%; height: auto; }
+  .flow .box { fill: var(--card); stroke: var(--line); stroke-width: 1.5; }
+  .flow .hot { stroke: var(--red); }
+  .flow text { fill: var(--ink); font: 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  .flow .small { fill: var(--soft); font-size: 11px; }
+  .flow .arrow { stroke: var(--soft); stroke-width: 1.5; fill: none; marker-end: url(#tip); }
+  footer { color: var(--soft); font-size: .88rem; padding-top: 2.5rem; padding-bottom: 3rem; }
+  @media (max-width: 34rem) {
+    body { font-size: 16px; }
+    h1 { font-size: 1.6rem; }
+    header.top img { width: 60px; height: 60px; border-radius: 14px; }
+    nav.toc ol { columns: 1; }
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <img src="icon.png" alt="IN YOUR FACE Comedy logo: a laughing face with a microphone">
+  <div>
+    <h1>Crowd Camera</h1>
+    <p class="lede">An iPhone app that photographs a comedy audience when it laughs. This page is for a developer who wants to know how it works and what to adjust.</p>
+  </div>
+</header>
+
+<main>
+
+<nav class="toc" aria-label="Contents">
+  <ol>
+    <li><a href="#brief">What it does</a></li>
+    <li><a href="#flow">The path of a laugh</a></li>
+    <li><a href="#listen">Hearing the room</a></li>
+    <li><a href="#trigger">Deciding it is a laugh</a></li>
+    <li><a href="#auto">Learning the room</a></li>
+    <li><a href="#camera">The camera and the burst</a></li>
+    <li><a href="#framing">Zooming to the crowd</a></li>
+    <li><a href="#faces">Scoring faces</a></li>
+    <li><a href="#keep">Which photos stay</a></li>
+    <li><a href="#look">The look after the show</a></li>
+    <li><a href="#out">Photos, labels, AirDrop</a></li>
+    <li><a href="#tune">What to tune, in one table</a></li>
+    <li><a href="#lab">The Mac lab</a></li>
+    <li><a href="#open">Not proven yet</a></li>
+  </ol>
+</nav>
+
+<h2 id="brief">What it does</h2>
+<p>The phone stands on a tripod beside the stage and faces the audience. It runs on battery with a black screen. It listens. When the room laughs it takes three to six photos, scores the faces in each, and keeps the best two. After the show every kept photo gets a crop and a look, goes into an album in Photos, and can be sent to a Mac in one share.</p>
+<p>The photos feed <a href="https://inyourfacecomedy.ch/">IN YOUR FACE Comedy</a>: moments on the website and Meta ads. The ads that work there show one real person in the room mid-laugh with the crowd behind them. Such photos exist only if somebody shoots at the right second. This app is that somebody.</p>
+<p>Two ideas carry the design:</p>
+<ul>
+  <li><b>Sound says when, faces say which.</b> The microphone times the burst. Face analysis only runs on the stills afterwards, to pick the keepers. That keeps the battery alive for a whole show.</li>
+  <li><b>The logic runs on a Mac too.</b> Everything that decides something lives in <a href="https://github.com/harryf/crowd_camera/tree/main/Sources/CrowdCore"><code>Sources/CrowdCore</code></a> with no phone hardware in it. Thresholds are set by replaying real show recordings on the Mac, not by guessing at a show.</li>
+</ul>
+<p>It is written in Swift and SwiftUI for iOS 17 and later, with only Apple's own frameworks. There is no paid developer account behind it: it is signed with a free Apple ID and installed by cable (<a href="https://github.com/harryf/crowd_camera/blob/main/scripts/install.sh"><code>scripts/install.sh</code></a>), which lasts seven days at a time.</p>
+
+<h2 id="flow">The path of a laugh</h2>
+<div class="flow" role="img" aria-label="Flow: microphone to sound classifier to room reading to laugh trigger, which fires the camera burst; the burst goes to the face scorer, the burst picker and the show folder; after the show the look engine finishes photos for Photos and AirDrop. The automatic level feeds the trigger.">
+<svg viewBox="0 0 860 300" xmlns="http://www.w3.org/2000/svg">
+  <defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="currentColor" style="color:var(--soft)"/></marker></defs>
+  <rect class="box" x="10" y="30" width="120" height="56" rx="6"/><text x="70" y="54" text-anchor="middle">Microphone</text><text class="small" x="70" y="72" text-anchor="middle">AVAudioEngine</text>
+  <rect class="box" x="170" y="30" width="140" height="56" rx="6"/><text x="240" y="54" text-anchor="middle">Sound classifier</text><text class="small" x="240" y="72" text-anchor="middle">SoundAnalysis</text>
+  <rect class="box" x="350" y="30" width="120" height="56" rx="6"/><text x="410" y="54" text-anchor="middle">Room reading</text><text class="small" x="410" y="72" text-anchor="middle">4 a second</text>
+  <rect class="box hot" x="510" y="30" width="130" height="56" rx="6"/><text x="575" y="54" text-anchor="middle">Laugh trigger</text><text class="small" x="575" y="72" text-anchor="middle">start and end</text>
+  <rect class="box" x="510" y="120" width="130" height="50" rx="6"/><text x="575" y="142" text-anchor="middle">Automatic level</text><text class="small" x="575" y="158" text-anchor="middle">moves the line</text>
+  <rect class="box hot" x="690" y="30" width="150" height="56" rx="6"/><text x="765" y="54" text-anchor="middle">Burst of 3 to 6</text><text class="small" x="765" y="72" text-anchor="middle">AVFoundation</text>
+  <rect class="box" x="690" y="120" width="150" height="50" rx="6"/><text x="765" y="142" text-anchor="middle">Face scorer</text><text class="small" x="765" y="158" text-anchor="middle">Vision</text>
+  <rect class="box" x="690" y="210" width="150" height="56" rx="6"/><text x="765" y="234" text-anchor="middle">Keep the best 2</text><text class="small" x="765" y="252" text-anchor="middle">show folder, limit 150</text>
+  <rect class="box" x="440" y="210" width="200" height="56" rx="6"/><text x="540" y="234" text-anchor="middle">Crop, look, labels</text><text class="small" x="540" y="252" text-anchor="middle">Core Image, ImageIO</text>
+  <rect class="box" x="210" y="210" width="180" height="56" rx="6"/><text x="300" y="234" text-anchor="middle">Photos album</text><text class="small" x="300" y="252" text-anchor="middle">PhotoKit</text>
+  <rect class="box" x="10" y="210" width="150" height="56" rx="6"/><text x="85" y="234" text-anchor="middle">AirDrop all</text><text class="small" x="85" y="252" text-anchor="middle">share sheet</text>
+  <path class="arrow" d="M130 58 H168"/><path class="arrow" d="M310 58 H348"/><path class="arrow" d="M470 58 H508"/><path class="arrow" d="M640 58 H688"/>
+  <path class="arrow" d="M410 86 V145 H508"/><path class="arrow" d="M575 120 V88"/>
+  <path class="arrow" d="M765 86 V118"/><path class="arrow" d="M765 170 V208"/>
+  <path class="arrow" d="M690 238 H642"/><path class="arrow" d="M440 238 H392"/>
+  <path class="arrow" d="M440 256 C 400 290, 200 290, 162 256"/>
+</svg>
+</div>
+<p>The top row runs all show long. The right column runs once per laugh. The bottom row runs after Stop.</p>
+
+<h2 id="listen">Hearing the room</h2>
+<div class="meta"><span><b>Frameworks:</b> AVFAudio (<code>AVAudioEngine</code>, <code>AVAudioSession</code>), SoundAnalysis</span><span><b>Code:</b> <a href="https://github.com/harryf/crowd_camera/blob/main/App/Listener.swift">App/Listener.swift</a>, <a href="https://github.com/harryf/crowd_camera/blob/main/Sources/CrowdCore/LaughScore.swift">CrowdCore/LaughScore.swift</a></span></div>
+<p>A tap on the engine's input node hands microphone buffers to an <code>SNAudioStreamAnalyzer</code>. The analyzer runs Apple's built-in sound classifier (<code>SNClassifySoundRequest</code>, classifier <code>.version1</code>), which knows about 300 sounds. No model was trained for this app. Among its labels are <code>laughter</code>, <code>belly_laugh</code>, <code>giggling</code>, <code>applause</code>, <code>cheering</code>, <code>clapping</code> and <code>speech</code>.</p>
+<p>The classifier looks at a window of one second and the windows overlap by 75%, so a result arrives every quarter second. Each result is reduced to a <code>RoomSound</code>: the strongest laugh label, the strongest cheer label, and speech. One number comes out of that:</p>
+<pre><code>reaction = max(laugh, cheer × 0.7)</code></pre>
+<p>Applause counts for less because clapping faces are plainer than laughing ones.</p>
+<p>The audio session uses category <code>.record</code> with mode <code>.measurement</code>, which switches off the phone's voice processing so the classifier hears the room as it is. The same tap can write the room sound to a small AAC file per show, for tuning later.</p>
+<h3>Why this and not loudness</h3>
+<p>An earlier experiment found laughs by loudness against a rolling baseline. That works on a camera at the back of the room. By the stage the comedian's voice through the PA is the loudest thing, and loudness alone fires on punchlines shouted into the mic. The classifier tells laughter from speech at the same volume.</p>
+<h3>Checked against</h3>
+<p>A 41 minute set recorded on a phone at a real show. The listener found 79 laughs. They line up with the comedian's own notes of where a heckle exchange got its laughs, and there are none in a stretch he marked as quiet setup.</p>
+<h3>What to adjust</h3>
+<ul>
+  <li><code>ListenSettings.windowSeconds</code> (1.0). A half second window reacts sooner but found 61 laughs instead of 79 on the same recording, with lower confidence. One second stays unless latency proves to be the problem.</li>
+  <li>The 0.7 weight on cheering, if the opening applause gives too many or too few photos.</li>
+</ul>
+
+<h2 id="trigger">Deciding it is a laugh</h2>
+<div class="meta"><span><b>Frameworks:</b> none, plain Swift</span><span><b>Code:</b> <a href="https://github.com/harryf/crowd_camera/blob/main/Sources/CrowdCore/LaughTrigger.swift">CrowdCore/LaughTrigger.swift</a></span></div>
+<p><code>LaughTrigger</code> is a small state machine with no clock and no audio of its own. It is fed readings and returns <code>started</code> and <code>ended</code> events, so it can be tested and replayed.</p>
+<div class="tablewrap"><table>
+  <tr><th>Rule</th><th>Default</th><th>Why</th></tr>
+  <tr><td>A laugh starts after this many readings in a row at or above the line</td><td class="num">2</td><td>One stray reading is not a laugh. Costs a quarter second.</td></tr>
+  <tr><td>The line (<code>on</code>)</td><td class="num">0.55</td><td>Fixed choices are 0.75, 0.55 and 0.35. In automatic mode the line moves, see the next section.</td></tr>
+  <tr><td>A laugh is over when readings stay under half the line for</td><td class="num">1.0 s</td><td>Two levels, so a laugh that dips does not end and start again.</td></tr>
+  <tr><td>A laugh is cut off after</td><td class="num">6 s</td><td>A long roar becomes several laughs, each with its own burst.</td></tr>
+  <tr><td>Rest before the next laugh may start</td><td class="num">4 s</td><td>Spreads the photos over the show.</td></tr>
+</table></div>
+<p>From the first sound of a laugh to the first shutter is about a second: up to a second of window, plus the confirming reading. Faces peak a few hundred milliseconds into a laugh and hold for a while, and the burst keeps shooting as long as the laugh lasts, so this has been good enough. If the photos turn out to catch the tail of laughs, lower <code>confirm</code> to 1 before anything else.</p>
+
+<h2 id="auto">Learning the room</h2>
+<div class="meta"><span><b>Frameworks:</b> none, plain Swift</span><span><b>Code:</b> <a href="https://github.com/harryf/crowd_camera/blob/main/Sources/CrowdCore/AutoLevel.swift">CrowdCore/AutoLevel.swift</a></span></div>
+<p>A fixed line fails in practice. Every room sounds different to the classifier, an audience is cold in the first half and loud after the break, and the host opens by making everybody clap. <code>AutoLevel</code> moves the line so that roughly the same share of the recent past counts as "a laugh worth a photo".</p>
+<ol>
+  <li>For the first two minutes it only listens and the line stays at 0.55. Photos are still taken.</li>
+  <li>It keeps the readings of the last ten minutes.</li>
+  <li>Every five seconds it finds the level that the top 6% of those readings exceed.</li>
+  <li>That level is held between 0.30 and 0.80. Under 0.30 the classifier is not hearing laughter at all; over 0.80 real roars would be missed.</li>
+  <li>The line moves a third of the way to the new level each time, so it follows a hotter room within a minute without jumping about.</li>
+</ol>
+<h3>Checked against</h3>
+<p>The same 41 minute recording, replayed at three loudness levels:</p>
+<div class="tablewrap"><table>
+  <tr><th>Recording</th><th class="num">Fixed line 0.55</th><th class="num">Automatic</th></tr>
+  <tr><td>As recorded</td><td class="num">79 laughs</td><td class="num">77 laughs</td></tr>
+  <tr><td>Laugh readings 40% weaker (a cold room)</td><td class="num">16 laughs</td><td class="num">70 laughs</td></tr>
+  <tr><td>Laugh readings 50% stronger (a loud room)</td><td class="num">95 laughs</td><td class="num">82 laughs</td></tr>
+</table></div>
+<h3>What to adjust</h3>
+<ul>
+  <li><code>share</code> (0.06) is the main dial for how many photos a show gives. Lower means fewer, stronger laughs.</li>
+  <li><code>memory</code> (600 s). Shorter follows the room faster but lets one quiet act drag the line down.</li>
+  <li><code>floor</code> (0.30), if a very quiet room still gives photos of nobody laughing.</li>
+</ul>
+
+<h2 id="camera">The camera and the burst</h2>
+<div class="meta"><span><b>Frameworks:</b> AVFoundation (<code>AVCaptureSession</code>, <code>AVCapturePhotoOutput</code>)</span><span><b>Code:</b> <a href="https://github.com/harryf/crowd_camera/blob/main/App/Camera.swift">App/Camera.swift</a>, <a href="https://github.com/harryf/crowd_camera/blob/main/App/Show.swift">App/Show.swift</a></span></div>
+<p>The session uses the phone's combined back camera (<code>.builtInTripleCamera</code>, falling back to simpler ones). That is one device whose zoom runs from 0.5x to the telephoto while the phone picks the lens. Stills come from <code>AVCapturePhotoOutput</code>, so they go through the real photo pipeline and not through video frames.</p>
+<div class="tablewrap"><table>
+  <tr><th>Setting</th><th>Value</th><th>Why</th></tr>
+  <tr><td>Photo size</td><td>about 12 megapixels, HEVC</td><td>Enough for a 1080 px ad card after a hard crop, quick enough for three shots a second.</td></tr>
+  <tr><td>Quality</td><td><code>.balanced</code>, zero shutter lag and responsive capture where the phone has them</td><td>The slower <code>.quality</code> setting takes about a second a shot.</td></tr>
+  <tr><td>Longest shutter</td><td>1/60 s (<code>activeMaxExposureDuration</code>)</td><td>Laughing people move. Sharp and grainy beats smooth and blurred.</td></tr>
+  <tr><td>Sensor frame rate</td><td>15 a second</td><td>Halves the camera's power draw while it waits.</td></tr>
+  <tr><td>Focus and exposure</td><td>continuous, following faces</td><td>The system's own face-driven focus and exposure are left on.</td></tr>
+  <tr><td>Flash</td><td>off, always</td><td>Nothing may light up during a show.</td></tr>
+</table></div>
+<p>When the trigger reports a laugh, <code>Show.shootBurst</code> takes a photo every 280 ms for as long as the laugh lasts: at least 3, at most 6, and at most 3 when the phone reports that it is hot. Photo orientation comes from <code>AVCaptureDevice.RotationCoordinator</code>, so the phone can stand upright or on its side.</p>
+<p>To save the battery the preview layer is switched off and the screen dimmed to 2% once the show runs. The ring switch must be on silent or the shutter clicks.</p>
+<h3>What to adjust</h3>
+<ul>
+  <li>The 1/60 s cap, if a very dark room gives photos that are too noisy to use. 1/30 s is the next step.</li>
+  <li><code>fewest</code>, <code>most</code> and <code>gap</code> in <code>Show</code>, if bursts miss the peak or the phone runs hot.</li>
+</ul>
+
+<h2 id="framing">Zooming to the crowd</h2>
+<div class="meta"><span><b>Frameworks:</b> AVFoundation (<code>AVCaptureVideoDataOutput</code>), Vision (<code>VNDetectFaceRectanglesRequest</code>)</span><span><b>Code:</b> <a href="https://github.com/harryf/crowd_camera/blob/main/Sources/CrowdCore/Framing.swift">CrowdCore/Framing.swift</a>, <a href="https://github.com/harryf/crowd_camera/blob/main/App/Camera.swift">App/Camera.swift</a> (<code>watchFaces</code>)</span></div>
+<p>At Start, and again after every pause because people change seats, the app watches the picture for 12 seconds at 1x. About once a second a video frame goes to Vision's face detector and every face box is collected. <code>Framing.zoom</code> then asks: how far from the centre does the furthest face reach? Zoom is about the centre of the frame, so that one number decides it.</p>
+<pre><code>zoom = 0.5 / (furthest reach from centre + 0.12 margin), held between 1 and 2.5</code></pre>
+<p>With fewer than two faces it stays at 1x. After the 12 seconds the video output is switched off again, so this costs almost no battery.</p>
+<h3>What to adjust</h3>
+<ul>
+  <li><code>most</code> (2.5). Past 2x the phone is cropping the sensor and low light quality drops.</li>
+  <li><code>margin</code> (0.12), if heads get cut at the edges.</li>
+  <li>It never zooms out to 0.5x by itself, because the ultra wide lens is poor in the dark. That is a manual choice in the settings.</li>
+</ul>
+
+<h2 id="faces">Scoring faces</h2>
+<div class="meta"><span><b>Frameworks:</b> Vision (<code>VNDetectFaceLandmarksRequest</code>, <code>VNDetectFaceCaptureQualityRequest</code>), ImageIO</span><span><b>Code:</b> <a href="https://github.com/harryf/crowd_camera/blob/main/Sources/CrowdCore/FaceScorer.swift">CrowdCore/FaceScorer.swift</a></span></div>
+<p>Vision has no smile or laugh score, so the app measures the mouth itself. Each photo of a burst is shrunk to 1800 px on the long side and sent through Vision's landmark detector. For every face it takes the lip outlines, levels them by the face's roll angle, and reads two numbers:</p>
+<ul>
+  <li><b>Mouth opening</b>: height of the inner lips over the width of the mouth. A closed mouth is near 0, a laugh is 0.3 and up.</li>
+  <li><b>Mouth width</b>: width of the outer lips over the width of the face. A broad grin is wide.</li>
+</ul>
+<p>Each is mapped to 0 to 1 by a ramp, and the two are combined:</p>
+<pre><code>open  = ramp(mouth opening, 0.08 → 0.45)
+wide  = ramp(mouth width,   0.28 → 0.45)
+laugh = min(1, 0.65·open + 0.35·wide + 0.3·open·wide)
+
+worth = laugh × (0.35 + 0.65·ramp(face height, 3% → 25% of the photo))
+              × (0.5 + 0.5·capture quality)
+
+photo score = worth₁ + worth₂/2 + worth₃/3 + … (the six best faces)</code></pre>
+<p>A face counts as laughing from <code>laugh</code> 0.5. Capture quality is Apple's own number for how sharp, lit and frontal a face is. The falling weights in the photo score mean one big laughing face carries a photo, and a laughing crowd behind it adds a little.</p>
+<h3>Checked against</h3>
+<p>Twelve audience photos from the website's gallery. In the ones checked by eye the visibly laughing face had the highest worth. The ramps were set from those photos.</p>
+<div class="note">The score is good at ranking the frames of one laugh against each other, which is all it is used for. It is not a judge of whether a photo makes a good ad. A person still picks those.</div>
+<h3>What to adjust</h3>
+<ul>
+  <li>The two ramps, once real show photos exist. The burst log holds every score, so a bad pick can be traced.</li>
+  <li>Hands over mouths and heads thrown back score low, because the lips are hidden. Those are often the best laughs. A richer face model (MediaPipe blendshapes, or a small Core ML classifier trained on kept and rejected photos) is the next step if this matters.</li>
+</ul>
+
+<h2 id="keep">Which photos stay</h2>
+<div class="meta"><span><b>Frameworks:</b> Foundation</span><span><b>Code:</b> <a href="https://github.com/harryf/crowd_camera/blob/main/Sources/CrowdCore/BurstPicker.swift">CrowdCore/BurstPicker.swift</a>, <a href="https://github.com/harryf/crowd_camera/blob/main/Sources/CrowdCore/ShowRecord.swift">CrowdCore/ShowRecord.swift</a> (<code>Budget</code>), <a href="https://github.com/harryf/crowd_camera/blob/main/App/ShowStore.swift">App/ShowStore.swift</a></span></div>
+<p>Two filters, both simple:</p>
+<ul>
+  <li><code>BurstPicker</code> keeps the best 2 photos of a burst, and none that score under 0.12. A laugh with nobody visibly laughing leaves nothing.</li>
+  <li><code>Budget</code> holds a show to 150 photos. When a new photo takes the show over the limit, the weakest photo of the whole show is deleted. Photos taken by hand are never dropped.</li>
+</ul>
+<p>During a show the photos live in the app's own folder, not in the Photos library. iOS asks the user to confirm every delete from Photos, so weeding there mid-show cannot work. Each show is a folder in the app's Documents, visible in the Files app:</p>
+<pre><code>2026-12-11_2000/
+  show.json     the index: every photo's score, faces, look; venue; what was saved to Photos
+  photos/       the originals, HEIC
+  log.jsonl     one line per laugh, burst, pause and battery reading
+  room-1.m4a    the room sound, one file per stretch between pauses</code></pre>
+<p>The log is the tuning tool. A burst line holds the scores of every shot, the faces found, which were kept, ISO, shutter time, zoom and battery level.</p>
+
+<h2 id="look">The look after the show</h2>
+<div class="meta"><span><b>Frameworks:</b> Core Image, ImageIO</span><span><b>Code:</b> <a href="https://github.com/harryf/crowd_camera/blob/main/Sources/CrowdCore/LookEngine.swift">CrowdCore/LookEngine.swift</a>, <a href="https://github.com/harryf/crowd_camera/blob/main/App/ReviewView.swift">App/ReviewView.swift</a></span></div>
+<p>The aim is a photo that looks like a night at a comedy club, not like a photo shoot: faces readable, the room still dark, warm light, some grain left. A <code>Look</code> is four values (preset, strength, crop on or off, a brightness nudge). The show has one, and any photo can carry its own.</p>
+<h3>Crop</h3>
+<p><code>LookEngine.cropRect</code> uses the face boxes stored with each photo. It takes the lead faces (worth at least 40% of the best), and cuts so that the tallest of them is about a seventh of the picture's height. The crop keeps the photo's shape, is never smaller than 60% of the photo, and places the faces 42% from the top so that a headline fits underneath. If the result would be 90% of the photo or more, the photo is left whole.</p>
+<h3>Light and colour</h3>
+<div class="tablewrap"><table>
+  <tr><th>Step</th><th>Core Image filter</th><th>What it does</th></tr>
+  <tr><td>Noise</td><td><code>CINoiseReduction</code></td><td>Scaled by the photo's ISO from its EXIF data (400 to 3200). Calms colour speckle, leaves grain.</td></tr>
+  <tr><td>Brightness</td><td><code>CIAreaAverage</code>, <code>CIExposureAdjust</code></td><td>Measures the brightness of the three lead faces. Faces between 0.26 and 0.45 are left alone; darker or brighter ones are moved toward 0.33, by at most +1.2 or −0.5 stops.</td></tr>
+  <tr><td>Warmth (Club)</td><td><code>CIColorMatrix</code></td><td>A little more red, a little less blue.</td></tr>
+  <tr><td>Contrast (Club, Black and white)</td><td><code>CIToneCurve</code></td><td>Deeper blacks, a slight lift in the highlights.</td></tr>
+  <tr><td>Edges (Club, Black and white)</td><td><code>CIVignetteEffect</code></td><td>The corners fall away, as under stage light.</td></tr>
+  <tr><td>Black and white</td><td><code>CIColorControls</code></td><td>Saturation to zero.</td></tr>
+</table></div>
+<p>The presets are Club, Clean (noise and brightness only), Black and white, and Untouched. Strength scales every step. The grid on the phone renders the same code at thumbnail size, so what is seen there is what is exported.</p>
+<h3>Checked against</h3>
+<p>Four gallery photos, before and after, by eye. A first version cropped too tightly and brightened faces that were already lit; the numbers above are the corrected ones.</p>
+<h3>What to adjust</h3>
+<ul>
+  <li>The Club numbers are a first guess and have not been judged on photos from this app in a real room. Expect to change the tone curve and the vignette first.</li>
+  <li>The crop keeps the photo's own shape. Ad formats (4:5, 9:16) are cut later by the ad tooling.</li>
+</ul>
+
+<h2 id="out">Photos, labels, AirDrop</h2>
+<div class="meta"><span><b>Frameworks:</b> PhotoKit, ImageIO, Core Location, UIKit</span><span><b>Code:</b> <a href="https://github.com/harryf/crowd_camera/blob/main/App/PhotoAlbum.swift">App/PhotoAlbum.swift</a>, <a href="https://github.com/harryf/crowd_camera/blob/main/App/Handover.swift">App/Handover.swift</a>, <a href="https://github.com/harryf/crowd_camera/blob/main/App/Locator.swift">App/Locator.swift</a></span></div>
+<p><b>Export.</b> <code>LookEngine.export</code> renders a photo with its look to a JPEG and writes labels into the file with ImageIO: IPTC keywords (IN YOUR FACE Comedy, audience, laughing, big laugh, the venue), a caption with the laugh number and score, the GPS position, and the original EXIF data. PhotoKit gives apps no tag field, so the file is the only place for them. macOS reads them; the iPhone's Photos app may not show them.</p>
+<p><b>Photos.</b> At Stop the finished photos are copied into a folder "Crowd Camera" (<code>PHCollectionList</code>) with one album per show, named by date and venue. Each asset gets the capture time and the location. Saving a show again deletes the earlier copies first, which iOS confirms with the user.</p>
+<p><b>Place.</b> <code>CLLocationManager</code> asks for one position at Start, and <code>CLGeocoder</code> turns it into a name. A venue name typed in the review screen is remembered and reused within 150 metres.</p>
+<p><b>AirDrop.</b> "AirDrop all" renders every photo to a temporary folder and opens <code>UIActivityViewController</code> with the files. AirDrop is its first row.</p>
+
+<h2 id="tune">What to tune, in one table</h2>
+<div class="tablewrap"><table>
+  <tr><th>If</th><th>Change</th><th>Where</th><th class="num">Now</th></tr>
+  <tr><td>Too many or too few photos a show</td><td><code>share</code></td><td>AutoLevel.swift</td><td class="num">0.06</td></tr>
+  <tr><td>Photos of nobody laughing in a quiet room</td><td><code>floor</code></td><td>AutoLevel.swift</td><td class="num">0.30</td></tr>
+  <tr><td>Photos catch the end of laughs</td><td><code>confirm</code>, then <code>windowSeconds</code></td><td>LaughTrigger.swift</td><td class="num">2, 1.0 s</td></tr>
+  <tr><td>Bursts of one long laugh all look alike</td><td><code>rest</code>, <code>longest</code></td><td>LaughTrigger.swift</td><td class="num">4 s, 6 s</td></tr>
+  <tr><td>Applause gives too many photos</td><td>cheer weight</td><td>LaughScore.swift</td><td class="num">0.7</td></tr>
+  <tr><td>Blurred faces</td><td>shutter cap</td><td>Camera.swift (<code>tune</code>)</td><td class="num">1/60 s</td></tr>
+  <tr><td>Too much grain</td><td>shutter cap, the other way</td><td>Camera.swift (<code>tune</code>)</td><td class="num">1/60 s</td></tr>
+  <tr><td>Wrong photo kept from a burst</td><td>the two ramps</td><td>FaceScorer.swift</td><td class="num">0.08 to 0.45, 0.28 to 0.45</td></tr>
+  <tr><td>Empty laughs kept, or good ones dropped</td><td><code>floor</code></td><td>BurstPicker.swift</td><td class="num">0.12</td></tr>
+  <tr><td>Zoom cuts heads or stays too wide</td><td><code>margin</code>, <code>most</code></td><td>Framing.swift</td><td class="num">0.12, 2.5</td></tr>
+  <tr><td>Crops too tight or too loose</td><td>lead face share, <code>smallest</code></td><td>LookEngine.swift (<code>cropRect</code>)</td><td class="num">1/7, 0.6</td></tr>
+  <tr><td>Faces too dark or too bright after the look</td><td>target and dead zone</td><td>LookEngine.swift (<code>render</code>)</td><td class="num">0.33, 0.26 to 0.45</td></tr>
+  <tr><td>Phone dies before the end</td><td>sensor frame rate, burst size</td><td>Camera.swift, Show.swift</td><td class="num">15 fps, 3 to 6</td></tr>
+</table></div>
+<p>The rule of the repo: change a number after a replay in the lab, and keep the tests green.</p>
+
+<h2 id="lab">The Mac lab</h2>
+<div class="meta"><span><b>Code:</b> <a href="https://github.com/harryf/crowd_camera/blob/main/Sources/crowdlab/main.swift">Sources/crowdlab/main.swift</a>, <a href="https://github.com/harryf/crowd_camera/blob/main/Tests/CrowdCoreTests/CrowdCoreTests.swift">Tests/CrowdCoreTests</a>, <a href="https://github.com/harryf/crowd_camera/blob/main/Package.swift">Package.swift</a></span></div>
+<p>SoundAnalysis, Vision, Core Image and ImageIO all exist on macOS, so <code>CrowdCore</code> runs there unchanged. <code>crowdlab</code> is a command line tool around it:</p>
+<pre><code>swift run crowdlab listen show.m4a --csv show.csv    # the laughs the phone would hear
+swift run crowdlab auto show.csv --scale 0.6         # replay the automatic level, here on a quieter room
+swift run crowdlab faces photo1.jpg photo2.jpg --detail
+swift run crowdlab look photo.jpg --out finished.jpg --preset club
+scripts/test.sh                                      # 34 tests</code></pre>
+<p>The room sound the phone records at a show can go straight into <code>listen</code>. One test replays real readings from a set, so a change to the trigger that loses real laughs fails.</p>
+<p>The iPhone project (<a href="https://github.com/harryf/crowd_camera/blob/main/CrowdCamera.xcodeproj/project.pbxproj"><code>CrowdCamera.xcodeproj</code></a>) is written by hand and points at the <code>App</code> and <code>Sources/CrowdCore</code> folders as they are. A new Swift file needs no project edit.</p>
+
+<h2 id="open">Not proven yet</h2>
+<ul>
+  <li>No real show has been shot. The first version worked in a living room; the current one has only been tested on the Mac and compiled for the phone.</li>
+  <li>Battery life over a two and a half hour show is unmeasured. The log records the drain.</li>
+  <li>How the 1/60 s shutter cap looks in a truly dark room.</li>
+  <li>Whether the Club look reads as a comedy night on this app's own photos.</li>
+  <li>Whether the face score picks the frame a person would pick.</li>
+</ul>
+<p>The full list of claims, with the evidence for each closed one, is in <a href="https://github.com/harryf/crowd_camera/blob/main/ISA.md"><code>ISA.md</code></a>. Setup and show-night steps are in the <a href="https://github.com/harryf/crowd_camera/blob/main/README.md">README</a>.</p>
+
+</main>
+
+<footer>
+  <p>Crowd Camera 0.2.0, December 2026. Source: <a href="https://github.com/harryf/crowd_camera">github.com/harryf/crowd_camera</a>. Audience members are told when they buy tickets that photos may be taken, and photos are deleted on request.</p>
+</footer>
+
+</body>
+</html>
