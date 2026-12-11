@@ -30,6 +30,9 @@ final class Show: ObservableObject {
     @Published var finished: String?
     /// Seconds left before the show begins, while the phone is being placed.
     @Published var count = 0
+    /// The phone was knocked or picked up and has not come to rest yet: no
+    /// photos meanwhile.
+    @Published var moving = false
 
     @AppStorage("sensitivity") var sensitivity: Sensitivity = .auto
     /// 0 means work it out from the faces.
@@ -53,6 +56,13 @@ final class Show: ObservableObject {
     private var auto = AutoLevel()
     private var gate = MusicGate()
     private var seats = Seats()
+    private let mover = Mover()
+    private var steady = Steady()
+    /// Which place the phone stands in, counted per show from 1.
+    private var position = 1
+    /// The phone was moved while the show was paused.
+    private var movedInPause = false
+    private var lastFelt = Date()
     private var record: ShowRecord?
     private var burst: Task<Void, Never>?
     private var framing: Task<Void, Never>?
@@ -86,6 +96,9 @@ final class Show: ObservableObject {
         guard await Camera.allowed() else { note = "Camera access is off. Settings, Crowd Camera."; return }
         guard await Listener.allowed() else { note = "Microphone access is off. Settings, Crowd Camera."; return }
         guard phase == .idle else { return }
+        steady = Steady()
+        moving = false
+        mover.start { [weak self] sample in Task { @MainActor in self?.felt(sample) } }
         // Time to put the phone in its place. Nothing is opened and no
         // folder is made until the count is over.
         guard await countDown(Countdown.clamp(wait ?? countdown)) else { return }
@@ -100,11 +113,14 @@ final class Show: ObservableObject {
         auto = AutoLevel()
         gate = MusicGate()
         seats = Seats(first: Seats.next(after: show.photos))
+        // A new Start may be a new place: its photos get their own number.
+        position = Position.next(after: show.photos)
         trigger = LaughTrigger(on: sensitivity.on)
         line = trigger.on
         guard await open() else {
             if show.photos.isEmpty { store.delete(show) }
             record = nil; showTitle = ""
+            mover.stop()
             return
         }
 
@@ -116,24 +132,29 @@ final class Show: ObservableObject {
         }
         store.log(show, "start", ["sensitivity": sensitivity.rawValue, "zoom": zoom, "keep": keepPerLaugh,
                                   "limit": photoLimit, "battery": battery,
-                                  "show": show.title ?? "", "carried_on": begun.carriedOn])
+                                  "show": show.title ?? "", "carried_on": begun.carriedOn,
+                                  "position": position])
         Task { await self.findPlace() }
         frame()
     }
 
     /// Counts down from the phase it is called in (idle or paused) and comes
-    /// back to it. False when Stop called it off meanwhile.
+    /// back to it. The count is the longest wait: once the phone has stood
+    /// still for a few seconds after the tap, the wait is over. False when
+    /// Stop called it off meanwhile.
     private func countDown(_ seconds: Int) async -> Bool {
         guard seconds > 0 else { return true }
         wave += 1
         let mine = wave
         let before = phase
-        let end = Date().addingTimeInterval(Double(seconds))
+        let tapped = Date()
+        let end = tapped.addingTimeInterval(Double(seconds))
         phase = .countdown
         UIApplication.shared.isIdleTimerDisabled = true
         while true {
             let left = Countdown.left(until: end, now: Date())
             if left == 0 { break }
+            if steady.still >= Countdown.settle, Date().timeIntervalSince(tapped) >= Countdown.settle { break }
             count = left
             try? await Task.sleep(for: .milliseconds(100))
             guard phase == .countdown, wave == mine else { return false }
@@ -147,6 +168,7 @@ final class Show: ObservableObject {
         guard phase == .running || phase == .framing, let show = record else { return }
         close()
         phase = .paused
+        movedInPause = false
         store.log(show, "pause", ["battery": battery])
     }
 
@@ -161,8 +183,10 @@ final class Show: ObservableObject {
         if sensitivity == .auto { auto = AutoLevel(start: trigger.on) }
         gate = MusicGate()
         seats = Seats(first: Seats.next(after: show.photos))
+        if movedInPause { nextPosition() }
+        movedInPause = false
         guard await open() else { return }
-        store.log(show, "resume", ["battery": battery, "line": trigger.on])
+        store.log(show, "resume", ["battery": battery, "line": trigger.on, "position": position])
         frame()
     }
 
@@ -173,6 +197,8 @@ final class Show: ObservableObject {
             count = 0
             if record == nil {
                 phase = .idle
+                mover.stop()
+                moving = false
                 UIApplication.shared.isIdleTimerDisabled = false
                 word = "Start called off."
             } else {
@@ -188,6 +214,8 @@ final class Show: ObservableObject {
         await burst?.value
         show = record ?? show
         phase = .idle
+        mover.stop()
+        moving = false
         healthTimer?.invalidate()
         batteryWatch.forEach(NotificationCenter.default.removeObserver)
         batteryWatch = []
@@ -270,6 +298,46 @@ final class Show: ObservableObject {
         store.save(show)
     }
 
+    // MARK: motion
+
+    /// One line for the self-test: are the sensors heard?
+    var motionWord: String {
+        let tilt = steady.tilt.map { "\(($0 * 10).rounded() / 10)" } ?? "unknown"
+        return "\(steady.samples) readings, still for \((steady.still * 10).rounded() / 10) s, tilt \(tilt)"
+    }
+
+    private func felt(_ sample: MotionSample) {
+        lastFelt = Date()
+        guard let event = steady.feed(sample) else { return }
+        switch event {
+        case .moved:
+            moving = true
+            if let show = record { store.log(show, "moved", ["turn": sample.turn, "push": sample.push]) }
+        case .settled(let newPlace, let degrees, let seconds):
+            moving = false
+            guard let show = record else { return }
+            store.log(show, "settled", ["new_place": newPlace, "degrees": (degrees * 10).rounded() / 10,
+                                        "seconds": (seconds * 10).rounded() / 10, "swing": steady.swung])
+            guard newPlace else { return }
+            if phase == .running || phase == .framing {
+                // The crowd is somewhere else in the picture now: old seats
+                // are wrong and the zoom may no longer fit.
+                nextPosition()
+                seats = Seats(first: Seats.next(after: show.photos))
+                store.log(show, "new_place", ["position": position])
+                frame()
+            } else {
+                movedInPause = true
+            }
+        }
+    }
+
+    /// A new number for the place the phone stands in, unless the current
+    /// one has no photos yet.
+    private func nextPosition() {
+        if (record?.photos ?? []).contains(where: { $0.position == position }) { position += 1 }
+    }
+
     // MARK: settings that act at once
 
     func setSensitivity(_ value: Sensitivity) {
@@ -326,7 +394,13 @@ final class Show: ObservableObject {
             learning = false
         }
         guard phase == .running else { return }
-        for event in trigger.feed(sound, blocked: held) {
+        // A moving phone takes smeared photos of the wrong thing. If the
+        // sensors fall silent mid-move, the show must not wait for ever.
+        if moving, Date().timeIntervalSince(lastFelt) > 3 {
+            moving = false
+            store.log(show, "motion_lost", [:])
+        }
+        for event in trigger.feed(sound, blocked: held || moving) {
             switch event {
             case .started:
                 laughing = true
@@ -343,7 +417,7 @@ final class Show: ObservableObject {
     private func shootBurst(number: Int) async {
         defer { burst = nil }
         var photos: [Data] = []
-        while phase == .running, photos.count < most, laughing || photos.count < fewest {
+        while phase == .running, !moving, photos.count < most, laughing || photos.count < fewest {
             do {
                 photos.append(try await camera.shoot())
             } catch {
@@ -369,7 +443,7 @@ final class Show: ObservableObject {
                                   "faces": shots.map(\.faces.count), "laughing": shots.map(\.laughing),
                                   "kept": chosen.map(\.index), "stars": chosen.map(\.stars), "seats": seats.count,
                                   "iso": light.iso, "shutter": light.shutter,
-                                  "zoom": zoomNow, "battery": battery])
+                                  "zoom": zoomNow, "battery": battery, "position": position])
     }
 
     /// Scores photos off the main thread.
@@ -393,7 +467,8 @@ final class Show: ObservableObject {
         var boxes = shot.faces.map(FaceBox.init)
         for i in boxes.indices where i < worths.count { boxes[i].worth = worths[i] }
         let photo = PhotoRecord(id: stamp.string(from: Date()), laugh: laugh, taken: Date(), score: shot.score,
-                                laughing: shot.laughing, faces: boxes, stars: stars)
+                                laughing: shot.laughing, faces: boxes, stars: stars, position: position,
+                                tilt: steady.tilt.map { ($0 * 10).rounded() / 10 })
         do {
             try store.write(data, for: photo, in: show)
         } catch {
@@ -436,7 +511,14 @@ final class Show: ObservableObject {
         readBattery()
         let state = ProcessInfo.processInfo.thermalState
         hot = state == .serious || state == .critical
-        if let show = record { store.log(show, "health", ["battery": battery, "thermal": state.rawValue, "line": line]) }
+        // The strongest shaking since the last note: what "still" looks
+        // like in this room, for setting the lines.
+        let shake = steady.takePeaks()
+        if let show = record {
+            store.log(show, "health", ["battery": battery, "thermal": state.rawValue, "line": line,
+                                       "turn": (shake.turn * 1000).rounded() / 1000,
+                                       "push": (shake.push * 1000).rounded() / 1000])
+        }
     }
 
     /// A smaller copy with the photo's rotation applied.

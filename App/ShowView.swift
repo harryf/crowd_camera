@@ -91,11 +91,12 @@ struct ShowView: View {
     private var status: String {
         switch show.phase {
         case .idle: return ""
-        case .countdown: return "Put the phone in place. Stop calls it off."
-        case .framing: return "Finding the crowd"
+        case .countdown: return "Put the phone in place. It starts once it stands still."
+        case .framing: return show.moving ? "Moved, waiting" : "Finding the crowd"
         case .paused: return "Paused"
         case .stopping: return "Stopping"
         case .running:
+            if show.moving { return "Moved, waiting" }
             if show.music { return "Music, waiting" }
             return show.learning ? "Learning the room" : (show.laughing ? "Laugh" : "Listening")
         }
@@ -235,10 +236,10 @@ struct SettingsView: View {
                     Text("Automatic learns the room for two minutes and keeps adjusting, so a cold first half and a loud second half both give photos. Automatic zoom looks at the crowd for 12 seconds at the start and after each pause.")
                 }
                 Section {
-                    Stepper(show.countdown == 0 ? "No countdown" : "Countdown \(show.countdown) s",
+                    Stepper(show.countdown == 0 ? "No wait" : "Wait at most \(show.countdown) s",
                             value: $show.countdown, in: 0...Countdown.longest, step: 5)
                 } header: { Text("Start and Resume") } footer: {
-                    Text("After a tap on Start or Resume the app counts down before it opens the camera, so the phone can be put in its place first. Stop during the count calls it off. After a pause the app finds the crowd and learns the room again, in case the phone was moved.")
+                    Text("After a tap on Start or Resume the app waits for the phone to be put in its place: it begins once the phone has stood still for 3 seconds, or when the count runs out. Stop during the count calls it off. If the phone is knocked or moved during a show, photos wait until it stands again; at a new angle the app finds the crowd again and counts it as a new position.")
                 }
                 Section {
                     Stepper("Keep \(show.keepPerLaugh) per laugh", value: $show.keepPerLaugh, in: 1...6)

@@ -5,6 +5,9 @@ import Foundation
 public enum Countdown {
     public static let usual = 10
     public static let longest = 60
+    /// The show begins before the count is over once the phone has stood
+    /// still for this many seconds.
+    public static let settle = 3.0
 
     /// A wait the app accepts: 0 (none) to `longest` seconds.
     public static func clamp(_ seconds: Int) -> Int { min(max(seconds, 0), longest) }

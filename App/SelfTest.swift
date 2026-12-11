@@ -16,6 +16,7 @@ enum SelfTest {
         Task { await show.start(wait: 0) }
         try? await Task.sleep(for: .seconds(4))
         say("4 s in: phase \(show.phase), note '\(show.note)', longest stall \(dog.take()) ms")
+        say("motion: \(show.motionWord)")
         let before = Date()
         await show.stop()
         say("stop returned after \(Int(Date().timeIntervalSince(before) * 1000)) ms, phase \(show.phase)")

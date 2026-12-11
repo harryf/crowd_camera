@@ -51,8 +51,28 @@ public enum LookEngine {
         return total / Double(leads.count)
     }
 
+    /// Turns a photo level and cuts it back to a rectangle of its own shape.
+    /// `degrees`: how far the phone was turned clockwise, seen from behind.
+    public static func straighten(_ image: CIImage, degrees: Double) -> CIImage {
+        let e = image.extent
+        guard degrees != 0, e.width > 0, e.height > 0 else { return image }
+        let s = Level.scale(width: e.width, height: e.height, degrees: degrees)
+        let turn = CGAffineTransform(translationX: -e.midX, y: -e.midY)
+            .concatenating(CGAffineTransform(rotationAngle: -degrees * .pi / 180))
+        let rect = CGRect(x: -e.width * s / 2, y: -e.height * s / 2, width: e.width * s, height: e.height * s).integral
+        return image.transformed(by: turn).cropped(to: rect)
+            .transformed(by: CGAffineTransform(translationX: -rect.minX, y: -rect.minY))
+    }
+
     /// Applies a look. `image` is upright; face boxes are 0 to 1, top left origin.
-    public static func render(_ image: CIImage, faces: [FaceBox], iso: Double?, look: Look) -> CIImage {
+    /// `tilt`: how crooked the phone stood; taken out when the look crops.
+    public static func render(_ image: CIImage, faces: [FaceBox], iso: Double?, look: Look, tilt: Double? = nil) -> CIImage {
+        var image = image, faces = faces
+        let lean = look.crop ? Level.fix(tilt) : 0
+        if lean != 0 {
+            faces = Level.straighten(faces, degrees: lean, width: image.extent.width, height: image.extent.height)
+            image = straighten(image, degrees: lean)
+        }
         var out = image
         if look.crop, let cut = cropRect(faces: faces) {
             let e = image.extent
@@ -127,7 +147,7 @@ public enum LookEngine {
         let before = (CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]) ?? [:]
         let exif = before[kCGImagePropertyExifDictionary] as? [CFString: Any]
         let iso = (exif?[kCGImagePropertyExifISOSpeedRatings] as? [Double])?.first
-        image = render(image, faces: photo.faces, iso: iso, look: show.look(for: photo))
+        image = render(image, faces: photo.faces, iso: iso, look: show.look(for: photo), tilt: photo.tilt)
         if let longEdge, max(image.extent.width, image.extent.height) > longEdge {
             let scale = longEdge / max(image.extent.width, image.extent.height)
             image = image.applyingFilter("CILanczosScaleTransform", parameters: [kCIInputScaleKey: scale])
@@ -169,6 +189,7 @@ public enum LookEngine {
         if photo.laughing > 0 { words.append("laughing") }
         if photo.laughing >= 3 { words.append("big laugh") }
         if photo.byHand { words.append("by hand") }
+        if let position = photo.position { words.append("position \(position)") }
         if let place = show.place, !place.isEmpty { words.append(place) }
         if let title = show.title, !title.isEmpty { words.append(title) }
         return words

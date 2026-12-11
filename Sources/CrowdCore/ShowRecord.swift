@@ -64,11 +64,17 @@ public struct PhotoRecord: Codable, Identifiable, Sendable, Equatable {
     /// Seats of the people the photo is about, lead first. Nil in shows
     /// from before seats.
     public var stars: [Int]?
+    /// Which place of the phone in this show, from 1. Nil in shows from
+    /// before positions.
+    public var position: Int?
+    /// How crooked the phone stood, degrees clockwise seen from behind it.
+    public var tilt: Double?
 
     public init(id: String, laugh: Int, taken: Date, score: Double, laughing: Int, faces: [FaceBox],
-                look: Look? = nil, stars: [Int]? = nil) {
+                look: Look? = nil, stars: [Int]? = nil, position: Int? = nil, tilt: Double? = nil) {
         self.id = id; self.laugh = laugh; self.taken = taken; self.score = score
         self.laughing = laughing; self.faces = faces; self.look = look; self.stars = stars
+        self.position = position; self.tilt = tilt
     }
 
     public var byHand: Bool { laugh == 0 }

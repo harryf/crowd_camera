@@ -112,7 +112,8 @@ func look(_ args: [String]) throws {
                      strength: Double(value("--strength", in: args) ?? "") ?? 0.7,
                      crop: !args.contains("--nocrop"))
     let photo = PhotoRecord(id: "lab", laugh: 7, taken: Date(), score: shot.score, laughing: shot.laughing,
-                            faces: shot.faces.map(FaceBox.init))
+                            faces: shot.faces.map(FaceBox.init), position: 1,
+                            tilt: Double(value("--tilt", in: args) ?? ""))
     guard let jpeg = LookEngine.export(data, photo: photo, show: show) else { throw LabError.usage("export failed") }
     try jpeg.write(to: URL(fileURLWithPath: out))
     let level = CIImage(data: data, options: [.applyOrientationProperty: true]).flatMap { LookEngine.faceBrightness($0, faces: photo.faces) }

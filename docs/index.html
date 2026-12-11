@@ -80,6 +80,7 @@
     <li><a href="#music">Music and other sounds</a></li>
     <li><a href="#camera">The camera and the burst</a></li>
     <li><a href="#framing">Zooming to the crowd</a></li>
+    <li><a href="#motion">Standing still, and moved</a></li>
     <li><a href="#faces">Scoring faces</a></li>
     <li><a href="#people">Not the same people every time</a></li>
     <li><a href="#keep">Which photos stay</a></li>
@@ -233,7 +234,7 @@
 
 <h2 id="framing">Zooming to the crowd</h2>
 <div class="meta"><span><b>Frameworks:</b> AVFoundation (<code>AVCaptureVideoDataOutput</code>), Vision (<code>VNDetectFaceRectanglesRequest</code>)</span><span><b>Code:</b> <a href="https://github.com/harryf/crowd_camera/blob/main/Sources/CrowdCore/Framing.swift">CrowdCore/Framing.swift</a>, <a href="https://github.com/harryf/crowd_camera/blob/main/App/Camera.swift">App/Camera.swift</a> (<code>watchFaces</code>)</span></div>
-<p>A tap on Start first counts down (10 seconds unless changed under the gear, 0 to 60), so the phone can be put in its place when the button cannot be reached there; camera, microphone and the show's folder wait until the count is over, and Stop during it calls the start off. Resume after a pause counts down the same way, and the app then treats the phone as moved: the automatic level starts a new two minute learning from the line it had (<code>AutoLevel(start:)</code>), the music gate starts fresh, and seats get new numbers. Then, at Start and after every pause, the app watches the picture for 12 seconds at 1x. About once a second a video frame goes to Vision's face detector and every face box is collected. <code>Framing.zoom</code> then asks: how far from the centre does the furthest face reach? Zoom is about the centre of the frame, so that one number decides it.</p>
+<p>A tap on Start first waits for the phone to be put in its place, for when the button cannot be reached there: the show begins once the phone has stood still for 3 seconds (see <a href="#motion">Standing still, and moved</a>), or when the count runs out (10 seconds unless changed under the gear, 0 to 60). Camera, microphone and the show's folder wait until then, and Stop during the count calls the start off. Resume after a pause counts down the same way, and the app then treats the phone as moved: the automatic level starts a new two minute learning from the line it had (<code>AutoLevel(start:)</code>), the music gate starts fresh, and seats get new numbers. Then, at Start and after every pause, the app watches the picture for 12 seconds at 1x. About once a second a video frame goes to Vision's face detector and every face box is collected. <code>Framing.zoom</code> then asks: how far from the centre does the furthest face reach? Zoom is about the centre of the frame, so that one number decides it.</p>
 <pre><code>zoom = 0.5 / (furthest reach from centre + 0.12 margin), held between 1 and 2.5</code></pre>
 <p>With fewer than two faces it stays at 1x. After the 12 seconds the video output is switched off again, so this costs almost no battery.</p>
 <h3>What to adjust</h3>
@@ -241,6 +242,28 @@
   <li><code>most</code> (2.5). Past 2x the phone is cropping the sensor and low light quality drops.</li>
   <li><code>margin</code> (0.12), if heads get cut at the edges.</li>
   <li>It never zooms out to 0.5x by itself, because the ultra wide lens is poor in the dark. That is a manual choice in the settings.</li>
+</ul>
+
+<h2 id="motion">Standing still, and moved</h2>
+<div class="meta"><span><b>Frameworks:</b> Core Motion</span><span><b>Code:</b> <a href="https://github.com/harryf/crowd_camera/blob/main/Sources/CrowdCore/Steady.swift">CrowdCore/Steady.swift</a> (<code>Steady</code>, <code>Level</code>, <code>Position</code>), <a href="https://github.com/harryf/crowd_camera/blob/main/App/Mover.swift">App/Mover.swift</a>, <a href="https://github.com/harryf/crowd_camera/blob/main/App/Show.swift">App/Show.swift</a> (<code>felt</code>)</span></div>
+<p>Much of the app assumes the phone does not move: seats are positions in the picture, and the zoom was fitted to where the crowd was. <code>Mover</code> reads Core Motion's fused device motion (gyroscope and accelerometer) 20 times a second, in the frame <code>xArbitraryZVertical</code>, which needs no magnet. Each reading gives a turning speed, a push with gravity taken out, the direction of gravity, and which way the phone faces. The compass is not used: next to speakers and metal stands it would be wrong, and the gyroscope already says how far the phone turned. No permission is asked for.</p>
+<p><code>Steady</code> turns the readings into three things.</p>
+<ul>
+  <li><b>Put down.</b> A reading is quiet under 0.06 rad/s of turning and 0.04 g of push. After Start or Resume the show begins once every reading has been quiet for 3 seconds, counted from the tap.</li>
+  <li><b>Moved.</b> A reading is rough over 0.25 rad/s or 0.12 g. At the 1/60 s shutter, 0.25 rad/s smears a photo by about a dozen pixels. From the first rough reading no laugh starts a burst and a running burst ends. The phone stands again after 2 seconds without a rough reading. What lies between quiet and rough (bass, a foot on the stage) changes nothing.</li>
+  <li><b>A new place.</b> When the phone stands again, its facing is compared with the facing just before the first rough reading. A turn of 3 degrees or more, or more than 5 seconds of movement that included a swing of 0.5 rad/s, is a new place: seats get new numbers, the crowd is found and zoomed to again, and the photos count as the next <b>position</b>. A knock that leaves the phone where it was only held the photos back for two seconds. Comparing across one movement, not against the start of the show, keeps the gyroscope's slow drift out of it.</li>
+</ul>
+<p>Each kept photo stores its position (1, 2, 3 in one show) and it is written into the file as the keyword "position 2", so two angles of one show can be told apart on the Mac. A position without photos is not counted. Movement during a pause is noticed the same way and gives the photos after Resume a new position.</p>
+<h3>Level</h3>
+<p>The direction of gravity also says how crooked the phone stands: <code>Level.tilt</code> is the turn about the lens, measured from the nearest of upright and the two sides, and unknown when the phone lies nearly flat. It is stored with each photo. When the look crops, <code>LookEngine.straighten</code> turns the photo back by that angle and cuts it to the largest rectangle of the same shape (5 degrees cost about 11% per side); the face boxes are moved with it, so the crop still lands on the faces. Tilts under 0.3 or over 8 degrees are left alone.</p>
+<h3>Checked against</h3>
+<p>Tests with made-up readings: a shaking room, a knock, a turn, a carry, long thumping without turning. On the phone, the self-test showed 80 readings in 4 seconds and no permission prompt. Straightening was checked by eye on a gallery photo turned 5 degrees. Not checked: every line above against a real room, and whether the tilt has the right sign on the phone. Every movement is written to the log with its turn, length and swing, and the health note every five minutes records the strongest shaking since the last one.</p>
+<h3>What to adjust</h3>
+<ul>
+  <li><code>rough</code> (0.25 rad/s, 0.12 g). Raise it if "moved" lines fill the log of a show where nobody touched the phone.</li>
+  <li><code>quiet</code> (0.06, 0.04) and <code>Countdown.settle</code> (3 s). If the show never begins before the count runs out, the room shakes more than this.</li>
+  <li><code>turned</code> (3 degrees). Lower if seats break after a nudge; higher if nudges cause new positions.</li>
+  <li>If straightened photos come out more crooked, the sign in <code>Level.tilt</code> is wrong for the phone: flip it there.</li>
 </ul>
 
 <h2 id="faces">Scoring faces</h2>
@@ -288,7 +311,7 @@ photo score = (worth₁ + 0.8·worth₂ + 0.6·worth₃ + 0.4·worth₄)
 <ul>
   <li><code>reach</code> (0.9). Smaller if two neighbours get one seat; larger if one lively person gets several.</li>
   <li><code>Variety.fade</code> (0.35) and <code>least</code> (0.4): how fast and how far a face fades.</li>
-  <li>If the phone is moved during the break, every seat is new afterwards. That only resets the counting.</li>
+  <li>If the phone is moved, during the break or in the show, every seat is new afterwards (see <a href="#motion">Standing still, and moved</a>). That only resets the counting.</li>
 </ul>
 
 <h2 id="keep">Which photos stay</h2>
@@ -328,7 +351,7 @@ photo score = (worth₁ + 0.8·worth₂ + 0.6·worth₃ + 0.4·worth₄)
 <div class="meta"><span><b>Frameworks:</b> Core Image, ImageIO</span><span><b>Code:</b> <a href="https://github.com/harryf/crowd_camera/blob/main/Sources/CrowdCore/LookEngine.swift">CrowdCore/LookEngine.swift</a>, <a href="https://github.com/harryf/crowd_camera/blob/main/App/ReviewView.swift">App/ReviewView.swift</a></span></div>
 <p>The aim is a photo that looks like a night at a comedy club, not like a photo shoot: faces readable, the room still dark, warm light, some grain left. A <code>Look</code> is four values (preset, strength, crop on or off, a brightness nudge). The show has one, and any photo can carry its own.</p>
 <h3>Crop</h3>
-<p><code>LookEngine.cropRect</code> uses the face boxes stored with each photo. It takes the lead faces (worth at least 40% of the best), and cuts so that the tallest of them is about a seventh of the picture's height. The crop keeps the photo's shape, is never smaller than 60% of the photo, and places the faces 42% from the top so that a headline fits underneath. If the result would be 90% of the photo or more, the photo is left whole.</p>
+<p>A photo from a phone that stood crooked is turned level first (see <a href="#motion">Standing still, and moved</a>). <code>LookEngine.cropRect</code> uses the face boxes stored with each photo. It takes the lead faces (worth at least 40% of the best), and cuts so that the tallest of them is about a seventh of the picture's height. The crop keeps the photo's shape, is never smaller than 60% of the photo, and places the faces 42% from the top so that a headline fits underneath. If the result would be 90% of the photo or more, the photo is left whole.</p>
 <h3>Light and colour</h3>
 <div class="tablewrap"><table>
   <tr><th>Step</th><th>Core Image filter</th><th>What it does</th></tr>
@@ -371,6 +394,9 @@ photo score = (worth₁ + 0.8·worth₂ + 0.6·worth₃ + 0.4·worth₄)
   <tr><td>Single faces kept over groups, or the other way</td><td>face weights, <code>together</code>, <code>crowd</code></td><td>FaceScorer.swift (<code>ScoredShot</code>)</td><td class="num">1, 0.8, 0.6, 0.4</td></tr>
   <tr><td>Grins counted as laughs, or missed</td><td><code>joinFrom</code></td><td>FaceScorer.swift</td><td class="num">0.3</td></tr>
   <tr><td>Too many photos of the same people</td><td><code>fade</code>, <code>least</code>, <code>reach</code></td><td>Seats.swift</td><td class="num">0.35, 0.4, 0.9</td></tr>
+  <tr><td>Photos held back though nobody touched the phone</td><td><code>rough</code></td><td>Steady.swift</td><td class="num">0.25 rad/s, 0.12 g</td></tr>
+  <tr><td>The show waits for the whole count before it begins</td><td><code>quiet</code>, <code>settle</code></td><td>Steady.swift, Countdown.swift</td><td class="num">0.06, 0.04, 3 s</td></tr>
+  <tr><td>A nudge makes a new position, or a real move does not</td><td><code>turned</code>, <code>carried</code></td><td>Steady.swift</td><td class="num">3°, 5 s</td></tr>
   <tr><td>Empty laughs kept, or good ones dropped</td><td><code>floor</code></td><td>BurstPicker.swift</td><td class="num">0.12</td></tr>
   <tr><td>Zoom cuts heads or stays too wide</td><td><code>margin</code>, <code>most</code></td><td>Framing.swift</td><td class="num">0.12, 2.5</td></tr>
   <tr><td>Crops too tight or too loose</td><td>lead face share, <code>smallest</code></td><td>LookEngine.swift (<code>cropRect</code>)</td><td class="num">1/7, 0.6</td></tr>
@@ -400,6 +426,7 @@ scripts/test.sh                                      # 56 tests</code></pre>
   <li>Whether the Club look reads as a comedy night on this app's own photos.</li>
   <li>Whether the face score picks the frame a person would pick.</li>
   <li>Whether seats follow real people through a show. Tested with made-up positions only.</li>
+  <li>The motion lines. They are first guesses: no show's shaking has been measured, and the level's sign has not been seen on a photo from the phone.</li>
   <li>The music gate on a whole show with a break. The recordings it was set on are single sets, mostly 10 to 30 minutes, each with one walk-on.</li>
   <li>How right the listener is. 33 hours were replayed, but nobody has marked the true laughs in them.</li>
 </ul>
@@ -408,7 +435,7 @@ scripts/test.sh                                      # 56 tests</code></pre>
 </main>
 
 <footer>
-  <p>Crowd Camera 0.4.1, December 2026. Source: <a href="https://github.com/harryf/crowd_camera">github.com/harryf/crowd_camera</a>. Audience members are told when they buy tickets that photos may be taken, and photos are deleted on request.</p>
+  <p>Crowd Camera 0.5.0, December 2026. Source: <a href="https://github.com/harryf/crowd_camera">github.com/harryf/crowd_camera</a>. Audience members are told when they buy tickets that photos may be taken, and photos are deleted on request.</p>
 </footer>
 
 </body>
