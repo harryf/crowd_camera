@@ -1,6 +1,6 @@
 ---
 phase: climbing
-progress: 36/58
+progress: 37/58
 task: iPhone app photographing the laughing audience at shows
 slug: crowd-camera
 project: crowd-camera
@@ -91,7 +91,7 @@ Choosing, cropping or captioning photos for ads (the bank tools do that). Import
 - [ ] C47: At a real show the screen says "Music, waiting" during walk-on and break music, and photos start again when the host talks. Probe: Harry's eyes; `music` lines in log.jsonl.
 - [ ] C48: At a real show seat numbers follow the same people, and the kept photos are not mostly of one table. Probe: `stars` in the burst log against the photos; Harry's eyes (after: C47).
 - [x] C49: Version 0.3.0 is on Harry's phone. Probe: `devicectl device info apps`.
-- [ ] C50: Stop answers at once, also in the first 12 seconds ("Finding the crowd"): the screen never stands still for more than half a second. Probe: `scripts/selftest.sh` on the unlocked phone; Harry's hands.
+- [x] C50: Stop answers at once, also in the first 12 seconds ("Finding the crowd"): the screen never stands still for more than half a second. Probe: `scripts/selftest.sh` on the unlocked phone; Harry's hands.
 - [ ] C51: The show screen turns sideways only; Settings, Shows and the review turn both ways, and the show screen comes back sideways when they close. Probe: Harry's eyes.
 - [ ] C52: The battery icon follows the charge (five steps, a bolt while charging). Probe: Harry's eyes.
 - [ ] C53: A show stopped with no photos opens no review, says "Stopped. No photos this time." and, under a minute, leaves no folder. Probe: Harry's eyes; folder list by devicectl.
@@ -165,7 +165,7 @@ Choosing, cropping or captioning photos for ads (the bank tools do that). Import
 - C49: `scripts/install.sh` on 11 Dec 14:45; `devicectl device info apps` lists Crowd Camera 0.3.0 (3).
 - C54: read of `Show.keep` (write, then save) and `ShowStore.reload`. Not tried by killing the app mid show.
 - C55: xcodebuild BUILD SUCCEEDED, one warning (Apple's metadata tool); `scripts/install.sh` 11 Dec 14:42 "Installed"; 56 tests pass.
-- C50: NOT run. Phone logs of 11 Dec (shows 1357, 1434, 1434-2) show Stop finishing 2 to 12 s after Start, inside the crowd search; the hang itself was not reproduced because the phone was locked when the self-test was launched. The fix rests on code reading: the microphone was let go on the main thread, the crowd search waited on the camera queue from the main thread and lived on after Stop.
+- C50: `scripts/selftest.sh` on 0.3.1, 11 Dec 14:52: Stop returned after 13 ms while finding the crowd; longest screen stall 4 ms before Stop, 208 ms in the 2 s after, 0 ms in the next 12 s. The self-test show left no folder (part of C53). The old version was never measured, so whether this was the hang Harry saw rests on his next try. Earlier: Phone logs of 11 Dec (shows 1357, 1434, 1434-2) show Stop finishing 2 to 12 s after Start, inside the crowd search; the hang itself was not reproduced because the phone was locked when the self-test was launched. The fix rests on code reading: the microphone was let go on the main thread, the crowd search waited on the camera queue from the main thread and lived on after Stop.
 
 ## Remaining Work
 
