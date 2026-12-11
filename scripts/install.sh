@@ -11,7 +11,7 @@ if [ -z "$TEAM" ] && [ -f Local.xcconfig ]; then
   TEAM="$(sed -n 's/^DEVELOPMENT_TEAM *= *//p' Local.xcconfig | head -1)"
 fi
 if [ -z "$TEAM" ]; then
-  TEAM="$(defaults read com.apple.dt.Xcode IDEProvisioningTeams 2>/dev/null | sed -n 's/.*teamID = \"*\([A-Z0-9]\{10\}\)\"*;.*/\1/p' | head -1)"
+  TEAM="$(defaults read com.apple.dt.Xcode IDEProvisioningTeamByIdentifier 2>/dev/null | sed -n 's/.*teamID = \"*\([A-Z0-9]\{10\}\)\"*;.*/\1/p' | head -1)"
 fi
 if [ -z "$TEAM" ]; then
   echo "No Apple team found. In Xcode: Settings, Accounts, add your Apple ID." >&2

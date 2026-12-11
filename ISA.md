@@ -1,6 +1,6 @@
 ---
 phase: climbing
-progress: 9/17
+progress: 10/17
 task: iPhone app photographing the laughing audience at shows
 slug: crowd-camera
 project: crowd-camera
@@ -48,7 +48,7 @@ Choosing, cropping or captioning photos for ads (the bank tools do that). Import
 - [x] C7: The app compiles for iOS 17 with no warnings from its own code.
 - [x] C8: The built app's Info.plist carries camera, microphone and photo library texts and file sharing.
 - [x] A1: Anti: no photo flash and no code path that plays a sound.
-- [ ] C9: `scripts/install.sh` puts the app on Harry's phone with his free Apple ID.
+- [x] C9: `scripts/install.sh` puts the app on Harry's phone with his free Apple ID.
 - [ ] C10: On the phone, Start show asks for camera, microphone and Photos once and shows the live picture (after: C9).
 - [ ] C11: A laugh in the room makes a burst and saves photos into the album "Crowd Camera" (after: C10).
 - [ ] C12: Photos come out upright in portrait and in landscape (after: C10).
@@ -96,6 +96,7 @@ Choosing, cropping or captioning photos for ads (the bank tools do that). Import
 - C4: IMG_4472 (two men laughing, worth 0.316 and 0.174) and IMG_1764 (foreground man laughing, worth 0.361, top) read by eye.
 - C7, C8: xcodebuild Debug iphoneos BUILD SUCCEEDED, one warning (Apple's metadata tool); plutil shows the keys.
 - A1: rg, see commit.
+- C9: `scripts/install.sh` on 11 Dec 12:15: BUILD SUCCEEDED, "App installed", listed by `devicectl device info apps`.
 
 ## Remaining Work
 
