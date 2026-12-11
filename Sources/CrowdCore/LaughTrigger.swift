@@ -6,21 +6,19 @@ public enum ListenSettings {
     public static let overlap = 0.75
 }
 
-/// How easily a laugh sets the camera off.
+/// How easily a laugh sets the camera off. `auto` follows the room.
 public enum Sensitivity: String, CaseIterable, Codable, Sendable {
-    case low, medium, high
+    case auto, low, medium, high
 
-    /// Reaction level that starts a laugh.
+    /// Reaction level that starts a laugh. For `auto` this is only the
+    /// starting point; `AutoLevel` moves it.
     public var on: Double {
         switch self {
         case .low: return 0.75
-        case .medium: return 0.55
+        case .auto, .medium: return 0.55
         case .high: return 0.35
         }
     }
-
-    /// Reaction level under which a laugh is over.
-    public var off: Double { on * 0.5 }
 }
 
 /// Turns a stream of room readings into laughs with a start and an end.
@@ -31,7 +29,8 @@ public struct LaughTrigger: Sendable {
         case ended(Double)
     }
 
-    public var sensitivity: Sensitivity
+    /// Reaction level that starts a laugh.
+    public var on: Double
     /// Readings in a row at or above `on` before a laugh counts.
     public var confirm: Int
     /// Quiet time that ends a laugh.
@@ -46,14 +45,17 @@ public struct LaughTrigger: Sendable {
     private var lastLoud = 0.0
     private var endedAt = -Double.infinity
 
-    public init(sensitivity: Sensitivity = .medium, confirm: Int = 2, hold: Double = 1.0,
+    public init(on: Double = Sensitivity.medium.on, confirm: Int = 2, hold: Double = 1.0,
                 longest: Double = 6.0, rest: Double = 4.0) {
-        self.sensitivity = sensitivity
+        self.on = on
         self.confirm = confirm
         self.hold = hold
         self.longest = longest
         self.rest = rest
     }
+
+    /// Reaction level under which a laugh is over.
+    public var off: Double { on * 0.5 }
 
     public var isLaughing: Bool { startedAt != nil }
 
@@ -61,7 +63,7 @@ public struct LaughTrigger: Sendable {
         let level = sound.reaction
         let now = sound.time
         if let began = startedAt {
-            if level >= sensitivity.off { lastLoud = now }
+            if level >= off { lastLoud = now }
             if now - lastLoud >= hold || now - began >= longest {
                 startedAt = nil
                 endedAt = now
@@ -70,7 +72,7 @@ public struct LaughTrigger: Sendable {
             }
             return []
         }
-        streak = level >= sensitivity.on ? streak + 1 : 0
+        streak = level >= on ? streak + 1 : 0
         if streak >= confirm, now - endedAt >= rest {
             startedAt = now
             lastLoud = now

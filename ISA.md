@@ -1,11 +1,12 @@
 ---
 phase: climbing
-progress: 10/17
+progress: 17/36
 task: iPhone app photographing the laughing audience at shows
 slug: crowd-camera
 project: crowd-camera
 started: 2026-12-11T11:45:00+01:00
-updated: 2026-12-11T12:05:00+01:00
+updated: 2026-12-11T13:40:00+01:00
+iteration: 2
 ---
 
 ## Problem
@@ -49,20 +50,39 @@ Choosing, cropping or captioning photos for ads (the bank tools do that). Import
 - [x] C8: The built app's Info.plist carries camera, microphone and photo library texts and file sharing.
 - [x] A1: Anti: no photo flash and no code path that plays a sound.
 - [x] C9: `scripts/install.sh` puts the app on Harry's phone with his free Apple ID.
-- [ ] C10: On the phone, Start show asks for camera, microphone and Photos once and shows the live picture (after: C9).
-- [ ] C11: A laugh in the room makes a burst and saves photos into the album "Crowd Camera" (after: C10).
+- [x] C10: On the phone, Start show asks for camera, microphone and Photos once and shows the live picture (after: C9).
+- [x] C11: A laugh in the room makes a burst and keeps photos (Harry, 11 Dec: "it works").
 - [ ] C12: Photos come out upright in portrait and in landscape (after: C10).
 - [ ] C13: With the ring switch on silent no shutter sound is heard (after: C10).
 - [ ] C14: The phone lasts a full show (about 2.5 h) on battery; `log.jsonl` shows the drain (after: C11).
 - [ ] C15: The show folder with `log.jsonl` and `room.m4a` is visible in the Files app (after: C11).
 - [ ] Antecedent C16: After a real show at least five kept photos show a face mid-laugh, sharp, with the crowd behind, that Harry would put in the bank (after: C11).
+- [x] C17: The app has an icon made from the IN YOUR FACE logo.
+- [x] C18: `AutoLevel` holds the start line while warming up, lowers it in a quiet room, raises it in a loud one, inside its limits (tests).
+- [x] C19: On the real recording played 40% quieter the fixed line finds 16 laughs and the learned line 70.
+- [x] C20: `Framing` zooms in on a crowd in the middle and stays wide when faces reach the edges (tests).
+- [x] C21: `Budget` drops the weakest photos past the limit and never one taken by hand (tests).
+- [x] C22: The look crops in on small laughing faces, leaves big ones whole, and does not blow out a bright scene (four gallery photos seen before and after).
+- [x] C23: An exported photo carries keywords, a caption and the place, readable by macOS (mdls).
+- [x] C24: Version 0.2.0 compiles with no warnings from its own code and is installed on the phone.
+- [ ] C25: The main screen shows three buttons, Start, Pause and Stop; settings and shows sit behind two icons (after: C24).
+- [ ] C26: Start zooms to fit the crowd within about 12 seconds (after: C24).
+- [ ] C27: Pause stops camera and microphone; Resume brings both back and frames again (after: C24).
+- [ ] C28: The first Start asks for the location and the show gets a place (after: C24).
+- [ ] C29: Stop opens the review with the photos, and a look change shows on the grid (after: C24).
+- [ ] C30: Save to Photos makes the folder "Crowd Camera" with an album per show; photos there show date and place (after: C29).
+- [ ] C31: Saving a show again replaces the earlier copies after one confirmation (after: C30).
+- [ ] C32: AirDrop all sends every finished photo to the MacBook (after: C29).
+- [ ] C33: A photo's own look overrides the show's (after: C29).
+- [ ] C34: A show past its limit holds exactly the limit (after: C24).
+- [ ] Antecedent C35: Photos finished with Club read as a night at a comedy club to Harry, not as a photo shoot (after: C29).
+- [x] A2: Anti: nothing is deleted from the Photos library without iOS asking Harry first.
 
 ## Not yet specified
 
 - How dark ROBIN's and the Brew room are for the 1/60 s shutter cap; may need a slower cap or the 1x lens only.
 - Whether 79 laughs in 41 minutes (two photos each) is too many to sort; Low sensitivity or keep 1 are the levers.
 - A face gate while listening (shoot only when faces react) to save battery and shots.
-- An app icon.
 
 ## Test Strategy
 
@@ -87,6 +107,11 @@ Choosing, cropping or captioning photos for ads (the bank tools do that). Import
 - 2026-12-11 Shutter capped at 1/60 s so laughing faces stay sharp, at the price of noise.
 - 2026-12-11 12 megapixel stills, HEVC, balanced quality: about three shots a second.
 - 2026-12-11 The project file is hand written with folder references, so new files need no project edit. No second look was run: nothing is published and nothing is on a phone yet.
+- 2026-12-11 round two (Harry's list after the first try). Photos now live in the app during a show and go to Photos at Stop: iOS asks before every delete from Photos, so weeding there mid-show cannot work. No timed background job: the weakest photo is dropped the moment the show passes its limit.
+- 2026-12-11 Automatic level: the line sits where the top 6% of the last ten minutes begins, between 0.30 and 0.80, after two minutes of listening. Replayed on the 28 Nov set: 77 laughs against 79 fixed; 40% quieter 70 against 16; 50% louder 82 against 95.
+- 2026-12-11 Automatic zoom uses the combined back camera, 1x to 2.5x, from faces seen in 12 seconds. Focus and exposure are left to the system's own face following; a hand set focus point risked a wrong rotation mapping.
+- 2026-12-11 Look tuned on gallery photos: first pass cropped too tight and brightened lit faces; now the lead face is about a seventh of the height, the crop is at least 60% of the photo, and faces between 0.26 and 0.45 brightness are left alone.
+- 2026-12-11 Photos has no tag field an app can write. Keywords and caption are written into the file (IPTC, TIFF); the Mac reads them, the iPhone Photos app may not show them.
 
 ## Verification
 
@@ -97,6 +122,14 @@ Choosing, cropping or captioning photos for ads (the bank tools do that). Import
 - C7, C8: xcodebuild Debug iphoneos BUILD SUCCEEDED, one warning (Apple's metadata tool); plutil shows the keys.
 - A1: rg, see commit.
 - C9: `scripts/install.sh` on 11 Dec 12:15: BUILD SUCCEEDED, "App installed", listed by `devicectl device info apps`.
+- C10, C11: Harry on the phone, 11 Dec 12:50: "I tried it, it works".
+- C17: icon-1024.png seen; built app holds AppIcon60x60@2x.png.
+- C18, C20, C21: `scripts/test.sh`, 34 tests in 8 suites passed.
+- C19: `crowdlab auto lab-out/set-1128.csv --scale 0.6`.
+- C22: lab-out/sheet2.jpg read (1764, 5295, 4468, 5275 before and after).
+- C23: mdls on an export: kMDItemKeywords, kMDItemDescription, kMDItemLatitude.
+- C24: xcodebuild BUILD SUCCEEDED; devicectl lists Crowd Camera 0.2.0 (2).
+- A2: rg deleteAssets: one call, in PhotoAlbum.remove, which iOS confirms.
 
 ## Remaining Work
 

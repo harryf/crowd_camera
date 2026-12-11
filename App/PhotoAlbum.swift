@@ -1,47 +1,75 @@
+import CoreLocation
 import Photos
 
-/// Puts kept photos into one album of the phone's Photos library.
-final class PhotoAlbum {
-    static let title = "Crowd Camera"
-    private var album: PHAssetCollection?
+/// Copies a show's finished photos into the Photos library: a folder
+/// "Crowd Camera" with one album per show.
+enum PhotoAlbum {
+    static let folderTitle = "Crowd Camera"
 
     static func allowed() async -> Bool {
         let status = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
         return status == .authorized || status == .limited
     }
 
-    func save(_ photo: Data) async throws {
-        let album = await findOrMakeAlbum()
+    /// Saves one finished JPEG and returns its library id.
+    static func add(_ jpeg: Data, taken: Date, location: CLLocation?, to album: PHAssetCollection?) async throws -> String {
+        var id = ""
         try await PHPhotoLibrary.shared().performChanges {
             let creation = PHAssetCreationRequest.forAsset()
-            creation.addResource(with: .photo, data: photo, options: nil)
+            creation.addResource(with: .photo, data: jpeg, options: nil)
+            creation.creationDate = taken
+            creation.location = location
+            id = creation.placeholderForCreatedAsset?.localIdentifier ?? ""
             if let album, let placeholder = creation.placeholderForCreatedAsset,
                let change = PHAssetCollectionChangeRequest(for: album) {
                 change.addAssets([placeholder] as NSArray)
             }
         }
+        return id
     }
 
-    /// Nil when the album cannot be made; the photo then goes to the library alone.
-    private func findOrMakeAlbum() async -> PHAssetCollection? {
-        if let album { return album }
-        let options = PHFetchOptions()
-        options.predicate = NSPredicate(format: "title = %@", Self.title)
-        if let found = PHAssetCollection.fetchAssetCollections(with: .album, subtype: .albumRegular, options: options).firstObject {
-            album = found
-            return found
+    /// Removes earlier copies, so saving a show again does not double it.
+    /// iOS asks once before it deletes.
+    static func remove(_ ids: [String]) async {
+        let old = PHAsset.fetchAssets(withLocalIdentifiers: ids, options: nil)
+        guard old.count > 0 else { return }
+        try? await PHPhotoLibrary.shared().performChanges { PHAssetChangeRequest.deleteAssets(old) }
+    }
+
+    /// The show's album inside the folder; nil if it cannot be made, and
+    /// photos then go to the library alone.
+    static func album(titled title: String) async -> PHAssetCollection? {
+        let named = PHFetchOptions()
+        named.predicate = NSPredicate(format: "title = %@", title)
+        var folder = folderList()
+        if let folder {
+            let inside = PHCollection.fetchCollections(in: folder, options: named)
+            if let found = inside.firstObject as? PHAssetCollection { return found }
         }
-        var id: String?
+        var albumID: String?
         do {
             try await PHPhotoLibrary.shared().performChanges {
-                id = PHAssetCollectionChangeRequest.creationRequestForAssetCollection(withTitle: Self.title)
-                    .placeholderForCreatedAssetCollection.localIdentifier
+                let make = PHAssetCollectionChangeRequest.creationRequestForAssetCollection(withTitle: title)
+                albumID = make.placeholderForCreatedAssetCollection.localIdentifier
+                let folderChange: PHCollectionListChangeRequest?
+                if let folder {
+                    folderChange = PHCollectionListChangeRequest(for: folder)
+                } else {
+                    folderChange = PHCollectionListChangeRequest.creationRequestForCollectionList(withTitle: folderTitle)
+                }
+                folderChange?.addChildCollections([make.placeholderForCreatedAssetCollection] as NSArray)
             }
         } catch {
             return nil
         }
-        guard let id else { return nil }
-        album = PHAssetCollection.fetchAssetCollections(withLocalIdentifiers: [id], options: nil).firstObject
-        return album
+        folder = nil
+        guard let albumID else { return nil }
+        return PHAssetCollection.fetchAssetCollections(withLocalIdentifiers: [albumID], options: nil).firstObject
+    }
+
+    private static func folderList() -> PHCollectionList? {
+        let named = PHFetchOptions()
+        named.predicate = NSPredicate(format: "title = %@", folderTitle)
+        return PHCollectionList.fetchCollectionLists(with: .folder, subtype: .regularFolder, options: named).firstObject
     }
 }

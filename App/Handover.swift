@@ -1,0 +1,85 @@
+import CoreLocation
+import SwiftUI
+import UIKit
+
+/// Gets a finished show off the app: into Photos, or as files for AirDrop.
+@MainActor
+final class Handover: ObservableObject {
+    @Published var busy = false
+    @Published var done = 0
+    @Published var total = 0
+    @Published var message = ""
+
+    private let store: ShowStore
+    init(store: ShowStore) { self.store = store }
+
+    /// Renders one photo with its look and its labels.
+    private func finished(_ photo: PhotoRecord, in show: ShowRecord) async -> Data? {
+        let url = store.file(photo, in: show)
+        return await Task.detached(priority: .userInitiated) {
+            guard let original = try? Data(contentsOf: url) else { return nil }
+            return LookEngine.export(original, photo: photo, show: show)
+        }.value
+    }
+
+    /// Copies the show into Photos, folder "Crowd Camera", one album per
+    /// show. Saving again replaces the earlier copies.
+    func saveToPhotos(_ id: String) async {
+        guard !busy, var show = store.show(id), !show.photos.isEmpty else { return }
+        guard await PhotoAlbum.allowed() else { message = "Photos access is off. Settings, Crowd Camera."; return }
+        busy = true; done = 0; total = show.photos.count; message = ""
+        defer { busy = false }
+        if !show.saved.isEmpty {
+            await PhotoAlbum.remove(Array(show.saved.values))
+            show.saved = [:]
+        }
+        let album = await PhotoAlbum.album(titled: show.albumTitle)
+        var location: CLLocation?
+        if let lat = show.latitude, let lon = show.longitude { location = CLLocation(latitude: lat, longitude: lon) }
+        var failed = 0
+        for photo in show.photos {
+            if let jpeg = await finished(photo, in: show),
+               let asset = try? await PhotoAlbum.add(jpeg, taken: photo.taken, location: location, to: album) {
+                show.saved[photo.id] = asset
+            } else {
+                failed += 1
+            }
+            done += 1
+        }
+        store.save(show)
+        message = failed == 0 ? "\(show.saved.count) photos in Photos, album \(show.albumTitle)"
+                              : "\(show.saved.count) saved, \(failed) failed"
+    }
+
+    /// Finished photos as files in a temporary folder, for the share sheet.
+    func files(_ id: String) async -> [URL] {
+        guard !busy, let show = store.show(id) else { return [] }
+        busy = true; done = 0; total = show.photos.count; message = ""
+        defer { busy = false }
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("share-\(show.id)", isDirectory: true)
+        try? FileManager.default.removeItem(at: folder)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        var urls: [URL] = []
+        let ordered = show.photos.sorted { $0.taken < $1.taken }
+        for (index, photo) in ordered.enumerated() {
+            if let jpeg = await finished(photo, in: show) {
+                let name = String(format: "%@_%03d_score%02d.jpg", show.id, index + 1, Int((min(0.99, photo.score) * 100).rounded()))
+                let url = folder.appendingPathComponent(name)
+                if (try? jpeg.write(to: url)) != nil { urls.append(url) }
+            }
+            done += 1
+        }
+        return urls
+    }
+}
+
+/// The system share sheet: AirDrop is its first row.
+struct ShareSheet: UIViewControllerRepresentable {
+    let items: [URL]
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: items, applicationActivities: nil)
+    }
+
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
+}

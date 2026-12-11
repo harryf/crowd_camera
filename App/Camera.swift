@@ -1,37 +1,53 @@
 import AVFoundation
 import UIKit
-
-/// The three back lenses of the phone, by the number printed in the Camera app.
-enum Lens: String, CaseIterable, Identifiable, Codable {
-    case ultraWide = "0.5", wide = "1", tele = "3"
-
-    var id: String { rawValue }
-
-    var deviceType: AVCaptureDevice.DeviceType {
-        switch self {
-        case .ultraWide: return .builtInUltraWideCamera
-        case .wide: return .builtInWideAngleCamera
-        case .tele: return .builtInTelephotoCamera
-        }
-    }
-}
+import Vision
 
 enum CameraError: Error {
     case noCamera, cannotAddInput, cannotAddOutput, noPhotoData, notRunning
 }
 
-/// Owns the capture session and takes stills on demand. All session work
-/// happens on one private queue.
-final class Camera: NSObject, @unchecked Sendable {
+/// Owns the capture session and takes stills on demand. Uses the phone's
+/// combined back camera, so zoom runs from 0.5x to the telephoto on one
+/// device and the phone picks the lens. All session work is on one queue.
+final class Camera: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputSampleBufferDelegate {
     let session = AVCaptureSession()
     private let output = AVCapturePhotoOutput()
+    private let frames = AVCaptureVideoDataOutput()
     private let queue = DispatchQueue(label: "crowdcamera.session")
-    private var input: AVCaptureDeviceInput?
+    private let frameQueue = DispatchQueue(label: "crowdcamera.frames")
+    private var device: AVCaptureDevice?
     private var rotation: AVCaptureDevice.RotationCoordinator?
     private var waiting: [Int64: PhotoWaiter] = [:]
+    private var configured = false
 
-    static func available() -> [Lens] {
-        Lens.allCases.filter { AVCaptureDevice.default($0.deviceType, for: .video, position: .back) != nil }
+    // Face sampling for the automatic zoom. Touched on frameQueue only.
+    private var sampling = false
+    private var seen: [CGRect] = []
+    private var frameCount = 0
+
+    private static func backCamera() -> AVCaptureDevice? {
+        for type in [AVCaptureDevice.DeviceType.builtInTripleCamera, .builtInDualWideCamera, .builtInWideAngleCamera] {
+            if let found = AVCaptureDevice.default(type, for: .video, position: .back) { return found }
+        }
+        return nil
+    }
+
+    /// Zoom factor of the device that the Camera app calls 1x.
+    private static func base(_ device: AVCaptureDevice) -> CGFloat {
+        guard device.constituentDevices.first?.deviceType == .builtInUltraWideCamera,
+              let first = device.virtualDeviceSwitchOverVideoZoomFactors.first else { return 1 }
+        return CGFloat(truncating: first)
+    }
+
+    /// The zoom steps worth offering, as the Camera app would print them.
+    static func zoomStops() -> [Double] {
+        guard let device = backCamera() else { return [1] }
+        let one = base(device)
+        var stops: [Double] = one > 1 ? [0.5, 1, 2] : [1, 2]
+        if let tele = device.virtualDeviceSwitchOverVideoZoomFactors.dropFirst().first {
+            stops.append((Double(truncating: tele) / Double(one) * 10).rounded() / 10)
+        }
+        return stops
     }
 
     static func allowed() async -> Bool {
@@ -42,12 +58,13 @@ final class Camera: NSObject, @unchecked Sendable {
         }
     }
 
-    func start(lens: Lens) async throws {
+    func start(zoom: Double) async throws {
         try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, Error>) in
             queue.async {
                 do {
-                    try self.configure(lens: lens)
+                    if !self.configured { try self.configure() }
                     if !self.session.isRunning { self.session.startRunning() }
+                    self.applyZoom(zoom)
                     done.resume()
                 } catch {
                     done.resume(throwing: error)
@@ -62,32 +79,52 @@ final class Camera: NSObject, @unchecked Sendable {
         }
     }
 
-    private func configure(lens: Lens) throws {
-        guard let device = AVCaptureDevice.default(lens.deviceType, for: .video, position: .back) else {
-            throw CameraError.noCamera
+    func setZoom(_ zoom: Double) {
+        queue.async { self.applyZoom(zoom) }
+    }
+
+    private func applyZoom(_ zoom: Double) {
+        guard let device else { return }
+        let wanted = CGFloat(zoom) * Self.base(device)
+        let factor = min(device.maxAvailableVideoZoomFactor, max(device.minAvailableVideoZoomFactor, wanted))
+        do {
+            try device.lockForConfiguration()
+            device.videoZoomFactor = factor
+            device.unlockForConfiguration()
+        } catch {
+            // Stays at the zoom it had.
         }
+    }
+
+    private func configure() throws {
+        guard let device = Self.backCamera() else { throw CameraError.noCamera }
         session.beginConfiguration()
         defer { session.commitConfiguration() }
         session.sessionPreset = .photo
 
-        if let old = input { session.removeInput(old) }
-        let fresh = try AVCaptureDeviceInput(device: device)
-        guard session.canAddInput(fresh) else { throw CameraError.cannotAddInput }
-        session.addInput(fresh)
-        input = fresh
-
-        if !session.outputs.contains(output) {
-            guard session.canAddOutput(output) else { throw CameraError.cannotAddOutput }
-            session.addOutput(output)
-        }
+        let input = try AVCaptureDeviceInput(device: device)
+        guard session.canAddInput(input) else { throw CameraError.cannotAddInput }
+        session.addInput(input)
+        guard session.canAddOutput(output) else { throw CameraError.cannotAddOutput }
+        session.addOutput(output)
         output.maxPhotoQualityPrioritization = .balanced
         output.maxPhotoDimensions = Self.photoSize(for: device)
         if output.isZeroShutterLagSupported { output.isZeroShutterLagEnabled = true }
         if output.isResponsiveCaptureSupported { output.isResponsiveCaptureEnabled = true }
         if output.isFastCapturePrioritizationSupported { output.isFastCapturePrioritizationEnabled = true }
 
+        // Frames are only looked at while the zoom is being worked out.
+        frames.alwaysDiscardsLateVideoFrames = true
+        frames.setSampleBufferDelegate(self, queue: frameQueue)
+        if session.canAddOutput(frames) {
+            session.addOutput(frames)
+            frames.connection(with: .video)?.isEnabled = false
+        }
+
         tune(device)
+        self.device = device
         rotation = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: nil)
+        configured = true
     }
 
     /// About 12 megapixels: sharp enough for a 1080 px card after a hard crop,
@@ -98,7 +135,8 @@ final class Camera: NSObject, @unchecked Sendable {
     }
 
     /// A dark room and laughing people: keep the shutter quick so faces stay
-    /// sharp, and run the sensor slower to spare the battery.
+    /// sharp, and run the sensor slower to spare the battery. Focus and
+    /// exposure follow faces by themselves (the system default).
     private func tune(_ device: AVCaptureDevice) {
         do {
             try device.lockForConfiguration()
@@ -118,6 +156,41 @@ final class Camera: NSObject, @unchecked Sendable {
         } catch {
             // The defaults still take pictures.
         }
+    }
+
+    /// The room's light as the camera sees it now.
+    var light: (iso: Double, shutter: Double) {
+        guard let device else { return (0, 0) }
+        return (Double(device.iso), device.exposureDuration.seconds)
+    }
+
+    /// Watches the picture for a while and returns every face box seen,
+    /// 0 to 1 in the upright frame.
+    func watchFaces(seconds: Double) async -> [CGRect] {
+        queue.sync { frames.connection(with: .video)?.isEnabled = true }
+        frameQueue.sync { seen = []; frameCount = 0; sampling = true }
+        try? await Task.sleep(for: .seconds(seconds))
+        let found = frameQueue.sync { () -> [CGRect] in sampling = false; return seen }
+        queue.sync { frames.connection(with: .video)?.isEnabled = false }
+        return found
+    }
+
+    func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
+        guard sampling else { return }
+        frameCount += 1
+        // About one look a second at 15 frames a second.
+        guard frameCount % 15 == 1, let pixels = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
+        let angle = Int((rotation?.videoRotationAngleForHorizonLevelCapture ?? 90).rounded())
+        let orientation: CGImagePropertyOrientation
+        switch angle {
+        case 0: orientation = .up
+        case 180: orientation = .down
+        case 270: orientation = .left
+        default: orientation = .right
+        }
+        let request = VNDetectFaceRectanglesRequest()
+        try? VNImageRequestHandler(cvPixelBuffer: pixels, orientation: orientation).perform([request])
+        seen += (request.results ?? []).map(\.boundingBox)
     }
 
     /// Takes one still and hands back the HEIC data.

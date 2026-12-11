@@ -19,13 +19,26 @@ A free Apple ID signs the app for 7 days. After that it will not open: plug in a
 1. Flip the ring switch to silent, or every photo clicks.
 2. Charge the phone first. It runs on battery with the camera on all night.
 3. Stand it by the stage, facing the crowd, faces lit if you can.
-4. Pick the lens (1x is best in the dark) and tap Start show.
+4. Tap Start. The app looks at the crowd for 12 seconds and zooms to fit it, then listens.
 5. The screen goes black after 30 seconds. Tap to wake it.
-6. Tap Stop at the end. The photos are in Photos, album "Crowd Camera".
+6. Tap Pause at the break and Resume after it. The app frames the crowd again.
+7. Tap Stop at the end. The show's photos open.
 
-The white bar is the laugh level; the red line is where the camera fires. Low, Medium and High move that line. "Keep 2 per laugh" is how many photos of each laugh are saved. The round camera button takes one photo by hand.
+The app learns the room. For the first two minutes it uses a middle setting; after that it moves the trigger line so that about the loudest 6% of the last ten minutes counts as a laugh. A cold first half and a loud second half both give photos. The white bar is the laugh level, the red line is where the camera fires.
 
-Each show also leaves a folder in the Files app (On My iPhone, Crowd Camera) with `log.jsonl` (every laugh, every score, battery) and `room.m4a` (the sound, when Sound is on). Those are for tuning.
+Photos stay in the app during the show. Past the limit (150 by default) the weakest photo is dropped each time a better one comes in, so a show never fills the phone.
+
+## After the show
+
+The review screen has every kept photo, best first. One look applies to the whole show: Club (warm, deeper blacks, dark edges), Clean, Black and white or Untouched, with strength, brightness and a crop in on the laughing faces. Tap a photo to give it its own look or delete it.
+
+- Save to Photos copies the finished photos into the folder "Crowd Camera", one album per show (date and venue). It runs by itself at Stop unless switched off. Each photo carries the date, the place, keywords and a caption.
+- AirDrop all opens the share sheet with every finished photo; pick the MacBook.
+- Type the venue name once; the app uses it again at the same spot.
+
+The gear holds the rest: laugh level and zoom (both automatic by default), photos kept per laugh, the limit per show, sound recording.
+
+Each show is also a folder in the Files app (On My iPhone, Crowd Camera) with the originals, `log.jsonl` (every laugh, score, light and battery reading) and the room sound. Those are for tuning.
 
 ## On the Mac
 
@@ -34,10 +47,12 @@ Each show also leaves a folder in the Files app (On My iPhone, Crowd Camera) wit
 | `scripts/test.sh` | runs the tests |
 | `swift run crowdlab listen <audio>` | lists the laughs the phone would hear in a recording |
 | `swift run crowdlab faces <photo>... --detail` | scores photos the way the phone does |
+| `swift run crowdlab auto <csv>` | replays the automatic laugh level over a `listen --csv` file |
+| `swift run crowdlab look <photo> --out <file>` | finishes a photo the way the phone does |
 | `scripts/install.sh` | builds and installs on the phone |
 
 ## How it is built
 
-`Sources/CrowdCore` holds the logic and runs on both Mac and phone: `RoomSound` (Apple's sound classifier reduced to laugh, cheer, speech), `LaughTrigger` (start and end of a laugh), `FaceScorer` (Apple Vision lip landmarks: mouth opening and width per face), `BurstPicker` (which shots to keep). `App/` is the phone side: `Camera`, `Listener`, `PhotoAlbum`, `ShowLog`, `Show` (the glue) and `ShowView`. The Xcode project compiles both folders as they are; a new Swift file needs no project edit.
+`Sources/CrowdCore` holds the logic and runs on both Mac and phone: `RoomSound` (Apple's sound classifier reduced to laugh, cheer, speech), `LaughTrigger` (start and end of a laugh), `FaceScorer` (Apple Vision lip landmarks: mouth opening and width per face), `BurstPicker` (which shots to keep), `AutoLevel` (learns the room), `Framing` (zoom to fit the crowd), `LookEngine` (crop, look, labels) and `ShowRecord` (a show's index and its photo limit). `App/` is the phone side: `Camera`, `Listener`, `ShowStore`, `Locator`, `PhotoAlbum`, `Handover` (Photos and AirDrop), `Show` (the glue) and the screens. The Xcode project compiles both folders as they are; a new Swift file needs no project edit.
 
 Claims and evidence are in `ISA.md`.

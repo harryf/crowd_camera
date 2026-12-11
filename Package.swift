@@ -11,6 +11,6 @@ let package = Package(
     targets: [
         .target(name: "CrowdCore"),
         .executableTarget(name: "crowdlab", dependencies: ["CrowdCore"]),
-        .testTarget(name: "CrowdCoreTests", dependencies: ["CrowdCore"]),
+        .testTarget(name: "CrowdCoreTests", dependencies: ["CrowdCore"], exclude: ["heckle-1128.csv"]),
     ]
 )

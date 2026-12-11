@@ -1,4 +1,5 @@
 import AVFoundation
+import CoreImage
 import CrowdCore
 import Foundation
 import SoundAnalysis
@@ -94,6 +95,46 @@ func faces(_ args: [String]) throws {
     }
 }
 
+func look(_ args: [String]) throws {
+    guard let path = args.first, let out = value("--out", in: args) else { throw LabError.usage("look <photo> --out <file> [--preset club] [--strength 0.7] [--nocrop]") }
+    let data = try Data(contentsOf: URL(fileURLWithPath: path))
+    guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+          let thumb = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+              kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
+              kCGImageSourceThumbnailMaxPixelSize: 1800] as CFDictionary) else { throw LabError.usage("cannot read photo") }
+    let shot = try FaceScorer.score(thumb)
+    var show = ShowRecord(id: "lab", started: Date())
+    show.place = "ROBIN's"; show.latitude = 47.3769; show.longitude = 8.5417
+    show.look = Look(preset: Look.Preset(rawValue: value("--preset", in: args) ?? "club") ?? .club,
+                     strength: Double(value("--strength", in: args) ?? "") ?? 0.7,
+                     crop: !args.contains("--nocrop"))
+    let photo = PhotoRecord(id: "lab", laugh: 7, taken: Date(), score: shot.score, laughing: shot.laughing,
+                            faces: shot.faces.map(FaceBox.init))
+    guard let jpeg = LookEngine.export(data, photo: photo, show: show) else { throw LabError.usage("export failed") }
+    try jpeg.write(to: URL(fileURLWithPath: out))
+    let level = CIImage(data: data, options: [.applyOrientationProperty: true]).flatMap { LookEngine.faceBrightness($0, faces: photo.faces) }
+    let cut = LookEngine.cropRect(faces: photo.faces).map { "\($0)" } ?? "none"
+    print("\(out): \(photo.faces.count) faces, face brightness \(((level ?? -1) * 100).rounded() / 100), crop \(cut)")
+}
+
+func auto(_ args: [String]) throws {
+    guard let path = args.first else { throw LabError.usage("auto <csv from listen>") }
+    let rows = try String(contentsOfFile: path, encoding: .utf8).split(separator: "\n").dropFirst().map { line -> RoomSound in
+        let f = line.split(separator: ",").map { Double($0)! }
+        return RoomSound(time: f[0], laugh: f[1] * (Double(value("--scale", in: args) ?? "") ?? 1), cheer: f[2], speech: f[3])
+    }
+    var level = AutoLevel(), trigger = LaughTrigger(), fixed = LaughTrigger()
+    var autoCount = 0, fixedCount = 0, lines: [String] = [], next = 0.0
+    for row in rows {
+        trigger.on = level.feed(row)
+        for case .started in trigger.feed(row) { autoCount += 1 }
+        for case .started in fixed.feed(row) { fixedCount += 1 }
+        if row.time >= next { lines.append("\(clock(row.time)) \((trigger.on * 100).rounded() / 100)"); next += 300 }
+    }
+    print("fixed line: \(fixedCount) laughs, auto: \(autoCount) laughs")
+    print("line every 5 min: " + lines.joined(separator: "  "))
+}
+
 enum LabError: Error { case usage(String) }
 
 let arguments = Array(CommandLine.arguments.dropFirst())
@@ -101,6 +142,8 @@ do {
     switch arguments.first {
     case "listen": try listen(Array(arguments.dropFirst()))
     case "faces": try faces(Array(arguments.dropFirst()))
+    case "look": try look(Array(arguments.dropFirst()))
+    case "auto": try auto(Array(arguments.dropFirst()))
     default: throw LabError.usage("listen <audio file> | faces <image>...")
     }
 } catch LabError.usage(let text) {

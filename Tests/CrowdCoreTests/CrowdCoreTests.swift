@@ -62,7 +62,7 @@ private func feed(_ trigger: inout LaughTrigger, _ levels: [Double], step: Doubl
     }
 
     @Test func highSensitivityHearsWhatLowDoesNot() {
-        var low = LaughTrigger(sensitivity: .low), high = LaughTrigger(sensitivity: .high)
+        var low = LaughTrigger(on: Sensitivity.low.on), high = LaughTrigger(on: Sensitivity.high.on)
         let levels = [0.5, 0.5, 0.5, 0.5]
         #expect(feed(&low, levels).isEmpty)
         #expect(!feed(&high, levels).isEmpty)
@@ -127,5 +127,128 @@ private func feed(_ trigger: inout LaughTrigger, _ levels: [Double], step: Doubl
 
     @Test func aPhotoWithNoFacesScoresZero() {
         #expect(ScoredShot(faces: []).score == 0)
+    }
+}
+
+private func realRows(scale: Double = 1) throws -> [RoomSound] {
+    let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("heckle-1128.csv")
+    return try String(contentsOf: url, encoding: .utf8).split(separator: "\n").dropFirst().map { line in
+        let f = line.split(separator: ",").map { Double($0)! }
+        return RoomSound(time: f[0], laugh: f[1] * scale, cheer: f[2] * scale, speech: f[3])
+    }
+}
+
+@Suite struct AutoLevelTests {
+    @Test func holdsTheStartLineWhileWarmingUp() {
+        var level = AutoLevel(warmUp: 120)
+        for i in 0..<200 { _ = level.feed(RoomSound(time: Double(i) * 0.25, laugh: 0.9, cheer: 0, speech: 0)) }
+        #expect(level.isWarmingUp)
+        #expect(level.line == Sensitivity.auto.on)
+    }
+
+    @Test func aQuietRoomLowersTheLineButNotUnderTheFloor() {
+        var level = AutoLevel(warmUp: 10)
+        for i in 0..<2400 { _ = level.feed(RoomSound(time: Double(i) * 0.25, laugh: i % 20 == 0 ? 0.4 : 0.02, cheer: 0, speech: 0)) }
+        #expect(level.line < Sensitivity.auto.on)
+        #expect(level.line >= level.floor)
+    }
+
+    @Test func aRoaringRoomRaisesTheLineButNotOverTheCeiling() {
+        var level = AutoLevel(warmUp: 10)
+        for i in 0..<2400 { _ = level.feed(RoomSound(time: Double(i) * 0.25, laugh: i % 3 == 0 ? 0.97 : 0.2, cheer: 0, speech: 0)) }
+        #expect(level.line > Sensitivity.auto.on)
+        #expect(level.line <= level.ceiling)
+    }
+
+    /// The real heckle stretch played 40% quieter: the fixed line misses
+    /// most of it, the learned line still finds laughs.
+    @Test func aColdRoomStillGivesLaughs() throws {
+        var level = AutoLevel(warmUp: 20), auto = LaughTrigger(), fixed = LaughTrigger()
+        var autoCount = 0, fixedCount = 0
+        for row in try realRows(scale: 0.6) {
+            auto.on = level.feed(row)
+            for case .started in auto.feed(row) { autoCount += 1 }
+            for case .started in fixed.feed(row) { fixedCount += 1 }
+        }
+        #expect(autoCount > fixedCount)
+        #expect(autoCount >= 4)
+    }
+}
+
+@Suite struct FramingTests {
+    @Test func staysWideWhenFacesReachTheEdges() {
+        let faces = [CGRect(x: 0.02, y: 0.3, width: 0.1, height: 0.1), CGRect(x: 0.85, y: 0.4, width: 0.1, height: 0.1)]
+        #expect(Framing.zoom(for: faces) == 1)
+    }
+
+    @Test func zoomsInOnACrowdInTheMiddle() {
+        let faces = [CGRect(x: 0.35, y: 0.4, width: 0.1, height: 0.1), CGRect(x: 0.55, y: 0.45, width: 0.1, height: 0.1)]
+        let zoom = Framing.zoom(for: faces)
+        #expect(zoom > 1.5)
+        #expect(zoom <= 2.5)
+    }
+
+    @Test func oneFaceIsNotACrowd() {
+        #expect(Framing.zoom(for: [CGRect(x: 0.45, y: 0.45, width: 0.1, height: 0.1)]) == 1)
+    }
+}
+
+@Suite struct BudgetTests {
+    private func photo(_ id: String, _ score: Double, laugh: Int = 1) -> PhotoRecord {
+        PhotoRecord(id: id, laugh: laugh, taken: Date(timeIntervalSince1970: 0), score: score, laughing: 1, faces: [])
+    }
+
+    @Test func nothingToRemoveUnderTheLimit() {
+        #expect(Budget.over([photo("a", 0.2), photo("b", 0.3)], limit: 2).isEmpty)
+    }
+
+    @Test func removesTheWeakestFirst() {
+        #expect(Budget.over([photo("a", 0.5), photo("b", 0.1), photo("c", 0.3)], limit: 1) == ["b", "c"])
+    }
+
+    @Test func neverRemovesAPhotoTakenByHand() {
+        #expect(Budget.over([photo("hand", 0, laugh: 0), photo("b", 0.4), photo("c", 0.6)], limit: 2) == ["b"])
+    }
+}
+
+@Suite struct LookTests {
+    private let small = FaceBox(x: 0.45, y: 0.4, w: 0.08, h: 0.08, worth: 0.3)
+
+    @Test func noCropWithoutFaces() {
+        #expect(LookEngine.cropRect(faces: []) == nil)
+    }
+
+    @Test func noCropWhenTheFaceIsAlreadyBig() {
+        #expect(LookEngine.cropRect(faces: [FaceBox(x: 0.3, y: 0.3, w: 0.2, h: 0.2, worth: 0.4)]) == nil)
+    }
+
+    @Test func cropsInOnASmallFaceAndStaysInsideThePhoto() throws {
+        let cut = try #require(LookEngine.cropRect(faces: [FaceBox(x: 0.9, y: 0.02, w: 0.08, h: 0.08, worth: 0.3)]))
+        #expect(cut.width < 0.9)
+        #expect(cut.minX >= 0 && cut.maxX <= 1.0001 && cut.minY >= 0 && cut.maxY <= 1.0001)
+        #expect(cut.contains(CGPoint(x: 0.94, y: 0.06)))
+    }
+
+    @Test func theFaceSitsAboveTheMiddleOfTheCrop() throws {
+        let cut = try #require(LookEngine.cropRect(faces: [small]))
+        #expect(small.rect.midY < cut.midY)
+    }
+
+    @Test func aPhotoKeepsItsOwnLookOverTheShows() {
+        var show = ShowRecord(id: "s", started: Date())
+        show.look = Look(preset: .club)
+        var photo = PhotoRecord(id: "p", laugh: 1, taken: Date(), score: 0.3, laughing: 1, faces: [])
+        #expect(show.look(for: photo).preset == .club)
+        photo.look = Look(preset: .mono)
+        #expect(show.look(for: photo).preset == .mono)
+    }
+
+    @Test func keywordsNameTheVenueAndTheLaugh() {
+        var show = ShowRecord(id: "s", started: Date())
+        show.place = "ROBIN's"
+        let photo = PhotoRecord(id: "p", laugh: 4, taken: Date(), score: 0.5, laughing: 3, faces: [])
+        let words = LookEngine.keywords(photo: photo, show: show)
+        #expect(words.contains("ROBIN's") && words.contains("laughing") && words.contains("big laugh"))
+        #expect(show.albumTitle.hasSuffix("ROBIN's"))
     }
 }
