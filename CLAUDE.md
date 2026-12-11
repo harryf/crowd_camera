@@ -72,6 +72,6 @@ I can run the tests, the lab, an iOS compile, an install and a launch (`xcrun de
 
 ## State on 11 December 2026
 
-Version 0.3.0 is built (music gate, group score, seats). Version 0.2.0 is the last one Harry has on the phone unless `ISA.md` C49 is closed; nothing of 0.2.0 or 0.3.0 has been tried at a show: `ISA.md` claims C25 to C35, C47 and C48 list what to check. Version 0.1.0 (fixed level, direct save to Photos) worked in a living room test. No real show has been shot.
+Version 0.3.0 (music gate, group score, seats) is installed on Harry's iPhone 15 Pro Max. Nothing of 0.2.0 or 0.3.0 has been tried by him yet: `ISA.md` claims C25 to C35, C47 and C48 list what to check. Version 0.1.0 (fixed level, direct save to Photos) worked in a living room test. No real show has been shot.
 
 After the first show, tune from the show's folder in the Files app (On My iPhone, Crowd Camera): `log.jsonl` has every laugh, burst score, light and battery reading; `room-N.m4a` is the room sound and can be fed to `crowdlab listen`.

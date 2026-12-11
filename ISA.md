@@ -1,6 +1,6 @@
 ---
 phase: climbing
-progress: 33/52
+progress: 34/52
 task: iPhone app photographing the laughing audience at shows
 slug: crowd-camera
 project: crowd-camera
@@ -90,7 +90,7 @@ Choosing, cropping or captioning photos for ads (the bank tools do that). Import
 - [x] C46: Version 0.3.0 compiles for the iPhone with no warnings from our code. Probe: xcodebuild.
 - [ ] C47: At a real show the screen says "Music, waiting" during walk-on and break music, and photos start again when the host talks. Probe: Harry's eyes; `music` lines in log.jsonl.
 - [ ] C48: At a real show seat numbers follow the same people, and the kept photos are not mostly of one table. Probe: `stars` in the burst log against the photos; Harry's eyes (after: C47).
-- [ ] C49: Version 0.3.0 is on Harry's phone. Probe: `devicectl device info apps`.
+- [x] C49: Version 0.3.0 is on Harry's phone. Probe: `devicectl device info apps`.
 - [x] A3: Anti: no face recognition; nothing about who a person is leaves a show's folder, and inside it only seat numbers.
 
 ## Not yet specified
@@ -156,6 +156,7 @@ Choosing, cropping or captioning photos for ads (the bank tools do that). Import
 - C39 to C42: `crowdlab replay lab-out/corpus/*.csv --quiet`: 133 files, 1969 min, 4933 laughs, 4899 with the gate, 34 held back, 2 after the first two minutes; label counts by a scratch script.
 - C43 to C45, A3: `scripts/test.sh`, 56 tests in 12 suites passed; `crowdlab faces` on nine ad pictures: two of the dearest (C25, W12) score lowest at 0.23 and 0.24, the rest 0.46 to 1.10; the dearest of all (C19, two big laughing faces alone) still scores 0.61; `rg -i 'recogni|faceprint|featureprint' Sources App` finds only the comment that says there is none.
 - C46: xcodebuild Debug iphoneos BUILD SUCCEEDED, one warning (Apple's metadata tool).
+- C49: `scripts/install.sh` on 11 Dec 14:45; `devicectl device info apps` lists Crowd Camera 0.3.0 (3).
 
 ## Remaining Work
 
