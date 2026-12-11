@@ -1,12 +1,12 @@
 ---
 phase: climbing
-progress: 37/58
+progress: 43/69
 task: iPhone app photographing the laughing audience at shows
 slug: crowd-camera
 project: crowd-camera
 started: 2026-12-11T11:45:00+01:00
-updated: 2026-12-11T14:40:00+01:00
-iteration: 3
+updated: 2026-12-11T18:20:00+01:00
+iteration: 4
 ---
 
 ## Problem
@@ -37,6 +37,8 @@ Choosing, cropping or captioning photos for ads (the bank tools do that). Import
 ## Goal
 
 "I want to build an app for my iPhone (15 Pro) for comedy shows which would watch the audience and take photos automatically when the audience is laughing, that can be used as moments on the IN YOUR FACE Comedy website and also for meta ad campaigns." Done is: the app runs a whole show on Harry's phone and leaves laughing audience photos in the album.
+
+Round 6 (11 Dec, evening), Harry: "If a show folder is created but contains no images and we stop, we can delete it again (to avoid mess in the folder)." "in settings a can select a calendar to use and if the time range is about right, the folder for the show gets the name of the show and the time it starts. If I start and stop recording multiple times in the time range, it should append to the existing folder). Otherwise - if nothing matches the calendar - it reverts to a sensible default naming (basically what it has now)." Slack: "1 hour before and up to 2 hours after the show (if there are no other shows around the same time)"; title: "stripping any emojis and anything between square brackets including the brackets". "I want it to be possible to share via Airdrop and otherwise without necessarily save the photos to the photo app on my phone". "Once we've done the post processing of the images and airdropped them, it could be I want to delete the folder in the app and all the photos on the phone".
 
 ## Claims
 
@@ -98,6 +100,17 @@ Choosing, cropping or captioning photos for ads (the bank tools do that). Import
 - [x] C54: Kept photos are on disk before the show goes on: each is written to the show folder and show.json is saved after it, and the store lists every folder with a show.json at launch. Probe: read of `Show.keep`, `ShowStore.reload`.
 - [x] C55: Version 0.3.1 compiles with no warnings from our code and is on the phone. Probe: xcodebuild; install.
 - [x] A3: Anti: no face recognition; nothing about who a person is leaves a show's folder, and inside it only seat numbers.
+- [ ] C56: A show stopped with no photos in its folder leaves no folder, however long it ran. Probe: read of `Show.stop`; `scripts/selftest.sh` and the folder list.
+- [x] C57: A calendar event title loses emojis and anything in square brackets, brackets included, and stray separators left at the ends. Probe: `ShowNameTests`.
+- [x] C58: An event matches from 1 hour before its start to 2 hours after its end; a show that is running beats one about to start, which beats one that is over. Probe: `ShowNameTests`.
+- [x] C59: A matched show's folder is named by the event's start and cleaned title; with no match, or an empty title, the name is the date and time as before. Probe: `ShowNameTests`.
+- [ ] C60: Starting again inside the same event's range adds to the same folder: earlier photos stay, laugh numbers and seat numbers carry on. Probe: read of `ShowStore.begin` and `Show.start`; `ShowNameTests`; Harry's hands.
+- [ ] C61: Settings offers the phone's calendars to choose from, None by default; nothing is tied to one calendar. Probe: Harry's eyes.
+- [ ] C62: Photos are not copied to the Photos app unless asked: the switch is off by default and Share all works without it. Probe: read of the default; Harry's hands.
+- [ ] C63: After a share the show says so, and Delete show removes the folder, its photos and the share copies from the phone after one confirmation. Probe: Harry's hands; folder list by devicectl.
+- [x] C64: Version 0.4.0 compiles with no warnings from our code, the built Info.plist carries the calendar text, and it is on the phone. Probe: xcodebuild; plutil; install.
+- [x] A4: Anti: the app only reads the calendar. It never writes, changes or deletes an event. Probe: rg for writes on the event store.
+- [x] A5: Anti: a folder that holds photos is never deleted without Harry confirming. Probe: read of every `store.delete` call.
 
 ## Not yet specified
 
@@ -122,6 +135,10 @@ Choosing, cropping or captioning photos for ads (the bank tools do that). Import
 ## Decisions
 
 - 2026-12-11 Harry chose: native app, fixed by the stage on battery, Photos album.
+- 2026-12-11 (round 6) Two events close together: running beats upcoming beats finished. Harry asked for slack "if there are no other shows around the same time"; this order is my reading of it.
+- 2026-12-11 (round 6) "Save to Photos when the show stops" now defaults to off, on Harry's word that Photos fills up. Share copies in the temporary folder are removed at launch and with the show, not when the share sheet closes: I could not check that AirDrop is done reading them by then.
+- 2026-12-11 (round 6) An empty show loses its log and room sound too, also after a long run. Harry asked for no empty folders; the cost is that a show which heard nothing leaves nothing to tune from.
+- 2026-12-11 (round 6) No second look by Max: no auth, no public write beyond docs, and every delete of photos sits behind a confirmation.
 - 2026-12-11 Listener: Apple's built in classifier, 1 s window, 75% overlap, a reading every 0.25 s. A 0.5 s window found 61 laughs against 79 and lower peaks, so 1 s stays.
 - 2026-12-11 Face scoring uses Vision lip landmarks (mouth opening over width, mouth width over face) because Vision has no smile score and MediaPipe would need CocoaPods. Ramps set on twelve gallery photos: opening 0.08 to 0.45, width 0.28 to 0.45. It ranks frames of one laugh well enough; it is not a judge of ad quality.
 - 2026-12-11 Battery: sensor at 15 fps, preview off and screen at 2% while dark, no video analysis. Faces are scored on stills after the burst only.
@@ -166,6 +183,12 @@ Choosing, cropping or captioning photos for ads (the bank tools do that). Import
 - C54: read of `Show.keep` (write, then save) and `ShowStore.reload`. Not tried by killing the app mid show.
 - C55: xcodebuild BUILD SUCCEEDED, one warning (Apple's metadata tool); `scripts/install.sh` 11 Dec 14:42 "Installed"; 56 tests pass.
 - C50: `scripts/selftest.sh` on 0.3.1, 11 Dec 14:52: Stop returned after 13 ms while finding the crowd; longest screen stall 4 ms before Stop, 208 ms in the 2 s after, 0 ms in the next 12 s. The self-test show left no folder (part of C53). The old version was never measured, so whether this was the hang Harry saw rests on his next try. Earlier: Phone logs of 11 Dec (shows 1357, 1434, 1434-2) show Stop finishing 2 to 12 s after Start, inside the crowd search; the hang itself was not reproduced because the phone was locked when the self-test was launched. The fix rests on code reading: the microphone was let go on the main thread, the crowd search waited on the camera queue from the main thread and lived on after Stop.
+- C57 to C59: `scripts/test.sh` 11 Dec 18:14, 67 tests in 13 suites passed; `ShowNameTests` (12 tests) covers the title cleaning, the 1 hour and 2 hour slack, two shows on one night, folder names, the plain fallback, old show.json files and seat numbers carrying on.
+- C64: xcodebuild BUILD SUCCEEDED, one warning (Apple's metadata tool); `plutil -p` on the built Info.plist shows NSCalendarsFullAccessUsageDescription and version 0.4.0; `scripts/install.sh` 11 Dec 18:16 "Installed"; devicectl lists Crowd Camera 0.4.0 (5).
+- A4: `rg 'events\.(save|remove|commit)|EKEvent\(' App` finds nothing; `Diary` only calls calendars, predicateForEvents and events(matching:).
+- A5: `rg 'store\.delete' App` finds four calls: two behind confirmation dialogs (ReviewView), two guarded by `show.photos.isEmpty` (Show.start on a failed open, Show.stop).
+- C56: [DEFERRED-VERIFY] code read only (`Show.stop` deletes whenever the folder has no photos). `scripts/selftest.sh` on 0.4.0 was refused, the phone was locked. Follow up: run it with the phone unlocked and list the folders.
+- C60 to C63: not seen on the phone. Logic for C60 is in `ShowNameTests`; the rest is Harry's to try.
 
 ## Remaining Work
 

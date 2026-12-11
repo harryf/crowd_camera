@@ -83,8 +83,9 @@
     <li><a href="#faces">Scoring faces</a></li>
     <li><a href="#people">Not the same people every time</a></li>
     <li><a href="#keep">Which photos stay</a></li>
+    <li><a href="#name">Naming the show</a></li>
     <li><a href="#look">The look after the show</a></li>
-    <li><a href="#out">Photos, labels, AirDrop</a></li>
+    <li><a href="#out">Sharing, labels, Photos</a></li>
     <li><a href="#tune">What to tune, in one table</a></li>
     <li><a href="#lab">The Mac lab</a></li>
     <li><a href="#open">Not proven yet</a></li>
@@ -92,7 +93,7 @@
 </nav>
 
 <h2 id="brief">What it does</h2>
-<p>The phone stands on a tripod beside the stage and faces the audience. It runs on battery with a black screen. It listens. When the room laughs it takes three to six photos, scores the faces in each, and keeps the best two. After the show every kept photo gets a crop and a look, goes into an album in Photos, and can be sent to a Mac in one share.</p>
+<p>The phone stands on a tripod beside the stage and faces the audience. It runs on battery with a black screen. It listens. When the room laughs it takes three to six photos, scores the faces in each, and keeps the best two. After the show every kept photo gets a crop and a look and can be sent to a Mac in one share. A copy into an album in Photos is there for the asking.</p>
 <p>The photos feed <a href="https://inyourfacecomedy.ch/">IN YOUR FACE Comedy</a>: moments on the website and Meta ads. The ads that work there show one real person in the room mid-laugh with the crowd behind them. Such photos exist only if somebody shoots at the right second. This app is that somebody.</p>
 <p>Two ideas carry the design:</p>
 <ul>
@@ -102,7 +103,7 @@
 <p>It is written in Swift and SwiftUI for iOS 17 and later, with only Apple's own frameworks. There is no paid developer account behind it: it is signed with a free Apple ID and installed by cable (<a href="https://github.com/harryf/crowd_camera/blob/main/scripts/install.sh"><code>scripts/install.sh</code></a>), which lasts seven days at a time.</p>
 
 <h2 id="flow">The path of a laugh</h2>
-<div class="flow" role="img" aria-label="Flow: microphone to sound classifier to room reading to laugh trigger, which fires the camera burst; the burst goes to the face scorer, the burst picker and the show folder; after the show the look engine finishes photos for Photos and AirDrop. The automatic level feeds the trigger.">
+<div class="flow" role="img" aria-label="Flow: microphone to sound classifier to room reading to laugh trigger, which fires the camera burst; the burst goes to the face scorer, the burst picker and the show folder; after the show the look engine finishes photos for sharing and for Photos. The automatic level feeds the trigger.">
 <svg viewBox="0 0 860 300" xmlns="http://www.w3.org/2000/svg">
   <defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="currentColor" style="color:var(--soft)"/></marker></defs>
   <rect class="box" x="10" y="30" width="120" height="56" rx="6"/><text x="70" y="54" text-anchor="middle">Microphone</text><text class="small" x="70" y="72" text-anchor="middle">AVAudioEngine</text>
@@ -115,7 +116,7 @@
   <rect class="box" x="690" y="210" width="150" height="56" rx="6"/><text x="765" y="234" text-anchor="middle">Keep the best 2</text><text class="small" x="765" y="252" text-anchor="middle">show folder, limit 150</text>
   <rect class="box" x="440" y="210" width="200" height="56" rx="6"/><text x="540" y="234" text-anchor="middle">Crop, look, labels</text><text class="small" x="540" y="252" text-anchor="middle">Core Image, ImageIO</text>
   <rect class="box" x="210" y="210" width="180" height="56" rx="6"/><text x="300" y="234" text-anchor="middle">Photos album</text><text class="small" x="300" y="252" text-anchor="middle">PhotoKit</text>
-  <rect class="box" x="10" y="210" width="150" height="56" rx="6"/><text x="85" y="234" text-anchor="middle">AirDrop all</text><text class="small" x="85" y="252" text-anchor="middle">share sheet</text>
+  <rect class="box" x="10" y="210" width="150" height="56" rx="6"/><text x="85" y="234" text-anchor="middle">Share all</text><text class="small" x="85" y="252" text-anchor="middle">share sheet</text>
   <path class="arrow" d="M130 58 H168"/><path class="arrow" d="M310 58 H348"/><path class="arrow" d="M470 58 H508"/><path class="arrow" d="M640 58 H688"/>
   <path class="arrow" d="M410 86 V145 H508"/><path class="arrow" d="M575 120 V88"/>
   <path class="arrow" d="M765 86 V118"/><path class="arrow" d="M765 170 V208"/>
@@ -299,11 +300,29 @@ photo score = (worth₁ + 0.8·worth₂ + 0.6·worth₃ + 0.4·worth₄)
 </ul>
 <p>During a show the photos live in the app's own folder, not in the Photos library. iOS asks the user to confirm every delete from Photos, so weeding there mid-show cannot work. Each show is a folder in the app's Documents, visible in the Files app:</p>
 <pre><code>2026-12-11_2000/
-  show.json     the index: every photo's score, faces, look; venue; what was saved to Photos
+  show.json     the index: every photo's score, faces, look; venue; show name; when it was shared
   photos/       the originals, HEIC
   log.jsonl     one line per laugh, burst, pause and battery reading
   room-1.m4a    the room sound, one file per stretch between pauses</code></pre>
 <p>The log is the tuning tool. A burst line holds the scores of every shot, the faces found, which were kept, ISO, shutter time, zoom and battery level.</p>
+<p>A show that is stopped with no photos in its folder is deleted on the spot, log and sound included. A folder with photos is only ever deleted by the user, after a confirmation that says whether the photos were shared or copied to Photos.</p>
+
+<h2 id="name">Naming the show</h2>
+<div class="meta"><span><b>Frameworks:</b> EventKit, Foundation</span><span><b>Code:</b> <a href="https://github.com/harryf/crowd_camera/blob/main/Sources/CrowdCore/ShowName.swift">CrowdCore/ShowName.swift</a>, <a href="https://github.com/harryf/crowd_camera/blob/main/App/Diary.swift">App/Diary.swift</a>, <a href="https://github.com/harryf/crowd_camera/blob/main/App/ShowStore.swift">App/ShowStore.swift</a> (<code>begin</code>)</span></div>
+<p>A show's folder can take its name from a calendar. Settings lists the phone's calendars (<code>EKEventStore.calendars(for: .event)</code>, full access asked once) and stores the chosen one's identifier, with its title as a fallback because identifiers can change after a sync. Nothing is tied to one calendar, and the app only reads.</p>
+<p>At Start, <code>Diary</code> fetches the chosen calendar's events of the day before and after, drops all-day and cancelled ones, and hands them to <code>ShowName.match</code>:</p>
+<ol>
+  <li>An event that is running now wins.</li>
+  <li>Otherwise the next event that starts within 1 hour.</li>
+  <li>Otherwise the last event that ended within 2 hours.</li>
+</ol>
+<p>That order is what keeps the slack of one show from reaching into a neighbouring one: between an early and a late show the phone is being set up for the late one.</p>
+<p><code>ShowName.clean</code> takes the event title, removes anything in square brackets with the brackets, removes emojis (Unicode emoji properties, with digits, # and * left alone), and trims separators left at the ends. <code>ShowName.folder</code> puts the event's start in front and drops characters a file system dislikes: <code>2026-12-17_2000 Comedy Brew</code>. With no match, or a title that cleans to nothing, the folder is the plain date and time of Start.</p>
+<p><b>Carrying on.</b> The folder name depends only on the event, so a second Start inside the same event's range finds the folder of the first and goes on in it. Photos, laugh numbers and the photo limit count on. Seat numbers start above the ones the earlier photos use: the phone may have been moved in between, so old seats are not trusted, and they must not be mixed up with new ones.</p>
+<h3>What to adjust</h3>
+<ul>
+  <li><code>ShowName.before</code> and <code>after</code>, the slack of 1 and 2 hours.</li>
+</ul>
 
 <h2 id="look">The look after the show</h2>
 <div class="meta"><span><b>Frameworks:</b> Core Image, ImageIO</span><span><b>Code:</b> <a href="https://github.com/harryf/crowd_camera/blob/main/Sources/CrowdCore/LookEngine.swift">CrowdCore/LookEngine.swift</a>, <a href="https://github.com/harryf/crowd_camera/blob/main/App/ReviewView.swift">App/ReviewView.swift</a></span></div>
@@ -329,12 +348,12 @@ photo score = (worth₁ + 0.8·worth₂ + 0.6·worth₃ + 0.4·worth₄)
   <li>The crop keeps the photo's own shape. Ad formats (4:5, 9:16) are cut later by the ad tooling.</li>
 </ul>
 
-<h2 id="out">Photos, labels, AirDrop</h2>
+<h2 id="out">Sharing, labels, Photos</h2>
 <div class="meta"><span><b>Frameworks:</b> PhotoKit, ImageIO, Core Location, UIKit</span><span><b>Code:</b> <a href="https://github.com/harryf/crowd_camera/blob/main/App/PhotoAlbum.swift">App/PhotoAlbum.swift</a>, <a href="https://github.com/harryf/crowd_camera/blob/main/App/Handover.swift">App/Handover.swift</a>, <a href="https://github.com/harryf/crowd_camera/blob/main/App/Locator.swift">App/Locator.swift</a></span></div>
-<p><b>Export.</b> <code>LookEngine.export</code> renders a photo with its look to a JPEG and writes labels into the file with ImageIO: IPTC keywords (IN YOUR FACE Comedy, audience, laughing, big laugh, the venue), a caption with the laugh number and score, the GPS position, and the original EXIF data. PhotoKit gives apps no tag field, so the file is the only place for them. macOS reads them; the iPhone's Photos app may not show them.</p>
-<p><b>Photos.</b> At Stop the finished photos are copied into a folder "Crowd Camera" (<code>PHCollectionList</code>) with one album per show, named by date and venue. Each asset gets the capture time and the location. Saving a show again deletes the earlier copies first, which iOS confirms with the user.</p>
+<p><b>Export.</b> <code>LookEngine.export</code> renders a photo with its look to a JPEG and writes labels into the file with ImageIO: IPTC keywords (IN YOUR FACE Comedy, audience, laughing, big laugh, the venue, the show name), a caption with the show name, the laugh number and score, the GPS position, and the original EXIF data. PhotoKit gives apps no tag field, so the file is the only place for them. macOS reads them; the iPhone's Photos app may not show them.</p>
+<p><b>Sharing.</b> "Share all" renders every photo to a temporary folder and opens <code>UIActivityViewController</code> with the files. AirDrop is its first row; Save to Files and the rest follow. Nothing goes into the Photos library on this way out. When the sheet reports that something was sent, the show is marked as shared and offers a button to delete it from the phone. The temporary copies go when the show is deleted and at the next launch.</p>
+<p><b>Photos.</b> "Copy to Photos" puts the finished photos into a folder "Crowd Camera" (<code>PHCollectionList</code>) with one album per show, named by the show or by date and venue. It is off by default, with a switch in Settings to do it at every Stop. Each asset gets the capture time and the location. Copying a show again deletes the earlier copies first, which iOS confirms with the user.</p>
 <p><b>Place.</b> <code>CLLocationManager</code> asks for one position at Start, and <code>CLGeocoder</code> turns it into a name. A venue name typed in the review screen is remembered and reused within 150 metres.</p>
-<p><b>AirDrop.</b> "AirDrop all" renders every photo to a temporary folder and opens <code>UIActivityViewController</code> with the files. AirDrop is its first row.</p>
 
 <h2 id="tune">What to tune, in one table</h2>
 <div class="tablewrap"><table>
@@ -375,6 +394,7 @@ scripts/test.sh                                      # 56 tests</code></pre>
 <h2 id="open">Not proven yet</h2>
 <ul>
   <li>No real show has been shot. The first version worked in a living room; the current one has only been tested on the Mac and compiled for the phone.</li>
+  <li>Show names from a calendar, carrying on in the same folder, and the delete after sharing: tested as logic on the Mac, not yet seen on a phone.</li>
   <li>Battery life over a two and a half hour show is unmeasured. The log records the drain.</li>
   <li>How the 1/60 s shutter cap looks in a truly dark room.</li>
   <li>Whether the Club look reads as a comedy night on this app's own photos.</li>
@@ -388,7 +408,7 @@ scripts/test.sh                                      # 56 tests</code></pre>
 </main>
 
 <footer>
-  <p>Crowd Camera 0.3.1, December 2026. Source: <a href="https://github.com/harryf/crowd_camera">github.com/harryf/crowd_camera</a>. Audience members are told when they buy tickets that photos may be taken, and photos are deleted on request.</p>
+  <p>Crowd Camera 0.4.0, December 2026. Source: <a href="https://github.com/harryf/crowd_camera">github.com/harryf/crowd_camera</a>. Audience members are told when they buy tickets that photos may be taken, and photos are deleted on request.</p>
 </footer>
 
 </body>

@@ -21,6 +21,8 @@ final class Show: ObservableObject {
     @Published var charging = false
     /// A plain word after a show, such as "no photos this time".
     @Published var word = ""
+    /// The show's name from the calendar, while it runs.
+    @Published var showTitle = ""
     @Published var hot = false
     @Published var note = ""
     @Published var zoomNow = 1.0
@@ -33,10 +35,13 @@ final class Show: ObservableObject {
     @AppStorage("keepPerLaugh") var keepPerLaugh = 2
     @AppStorage("photoLimit") var photoLimit = 150
     @AppStorage("recordSound") var recordSound = true
-    @AppStorage("saveToPhotos") var saveToPhotos = true
+    /// Off unless asked for: the photos leave by the share sheet, and a copy
+    /// in Photos is one more thing to clean up.
+    @AppStorage("saveToPhotos") var saveToPhotos = false
 
     let camera = Camera()
     let store: ShowStore
+    let diary: Diary
     let zoomStops = Camera.zoomStops()
     private let listener = Listener()
     private let locator = Locator()
@@ -50,6 +55,8 @@ final class Show: ObservableObject {
     private var batteryWatch: [NSObjectProtocol] = []
     private var healthTimer: Timer?
     private var clockStart = Date()
+    /// Photos kept since the last Start.
+    private var added = 0
 
     /// Shots in one laugh: at least `fewest` even if the laugh is short,
     /// at most `most`, one every `gap`.
@@ -57,9 +64,11 @@ final class Show: ObservableObject {
     private var most: Int { hot ? 3 : 6 }
     private let gap: Duration = .milliseconds(280)
 
-    init(store: ShowStore) { self.store = store }
+    init(store: ShowStore, diary: Diary) { self.store = store; self.diary = diary }
 
     var active: Bool { phase != .idle }
+    /// The show being recorded into; it cannot be deleted meanwhile.
+    var current: String? { record?.id }
 
     // MARK: start, pause, stop
 
@@ -69,16 +78,24 @@ final class Show: ObservableObject {
         word = ""
         guard await Camera.allowed() else { note = "Camera access is off. Settings, Crowd Camera."; return }
         guard await Listener.allowed() else { note = "Microphone access is off. Settings, Crowd Camera."; return }
-        let show = store.newShow()
+        // A show from the calendar goes on in its own folder if it was
+        // started before; laughs and seats count on from there.
+        let begun = store.begin(diary.show())
+        let show = begun.show
         record = show
-        laughs = 0; kept = 0
+        laughs = show.laughs; kept = show.photos.count; added = 0
+        showTitle = show.title ?? ""
         clockStart = Date()
         auto = AutoLevel()
         gate = MusicGate()
-        seats = Seats()
+        seats = Seats(first: Seats.next(after: show.photos))
         trigger = LaughTrigger(on: sensitivity.on)
         line = trigger.on
-        guard await open() else { store.delete(show); record = nil; return }
+        guard await open() else {
+            if show.photos.isEmpty { store.delete(show) }
+            record = nil; showTitle = ""
+            return
+        }
 
         UIApplication.shared.isIdleTimerDisabled = true
         watchBattery()
@@ -87,7 +104,8 @@ final class Show: ObservableObject {
             Task { @MainActor in self?.readHealth() }
         }
         store.log(show, "start", ["sensitivity": sensitivity.rawValue, "zoom": zoom, "keep": keepPerLaugh,
-                                  "limit": photoLimit, "battery": battery])
+                                  "limit": photoLimit, "battery": battery,
+                                  "show": show.title ?? "", "carried_on": begun.carriedOn])
         Task { await self.findPlace() }
         frame()
     }
@@ -126,10 +144,13 @@ final class Show: ObservableObject {
         store.log(show, "stop", ["laughs": laughs, "kept": show.photos.count, "battery": battery])
         store.closeLog(show)
         record = nil
+        showTitle = ""
         if show.photos.isEmpty {
-            // Nothing to look at. A false start leaves no folder behind.
+            // Nothing to look at, so no folder is left behind.
             word = "Stopped. No photos this time."
-            if Date().timeIntervalSince(show.started) < 60 { store.delete(show) }
+            store.delete(show)
+        } else if added == 0 {
+            word = "Stopped. No new photos."
         } else {
             finished = show.id
         }
@@ -335,6 +356,7 @@ final class Show: ObservableObject {
         record = show
         store.save(show)
         kept = show.photos.count
+        added += 1
     }
 
     /// Keeps the battery reading on the screen fresh between health notes.

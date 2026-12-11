@@ -89,6 +89,12 @@ public struct ShowRecord: Codable, Identifiable, Sendable, Equatable {
     public var laughs: Int
     /// Photo id to the Photos library id it was saved as.
     public var saved: [String: String]
+    /// The show name, from the calendar event the recording fell into.
+    public var title: String?
+    /// When that event starts.
+    public var showStart: Date?
+    /// When the photos last left the phone through the share sheet.
+    public var shared: Date?
 
     public init(id: String, started: Date) {
         self.id = id; self.started = started; self.look = Look(); self.photos = []
@@ -98,6 +104,10 @@ public struct ShowRecord: Codable, Identifiable, Sendable, Equatable {
     /// Name of the show's album in Photos.
     public var albumTitle: String {
         let day = DateFormatter()
+        if let title, !title.isEmpty {
+            day.dateFormat = "yyyy-MM-dd HH:mm"
+            return "\(day.string(from: showStart ?? started)) \(title)"
+        }
         day.dateFormat = "yyyy-MM-dd"
         return [day.string(from: started), place].compactMap { $0 }.joined(separator: " ")
     }

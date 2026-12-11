@@ -14,9 +14,19 @@ public struct Seats: Sendable {
     public var reach: Double
     private var seats: [Seat] = []
 
-    public init(reach: Double = 0.9) { self.reach = reach }
+    /// Seat numbers start here. A show that is carried on after a stop
+    /// starts above the numbers of its earlier photos: the phone may have
+    /// been moved, so old seats are not trusted and must not be mixed up.
+    public let first: Int
+
+    public init(reach: Double = 0.9, first: Int = 0) { self.reach = reach; self.first = first }
 
     public var count: Int { seats.count }
+
+    /// The first free seat number after the ones the photos of a show use.
+    public static func next(after photos: [PhotoRecord]) -> Int {
+        (photos.flatMap { $0.stars ?? [] }.max() ?? -1) + 1
+    }
 
     /// Seat numbers for the faces of one photo, in the order given. Boxes are
     /// 0 to 1 in the photo; `zoom` is the camera's zoom when it was taken, so
@@ -52,7 +62,7 @@ public struct Seats: Sendable {
             seats.append(faces[f])
             result[f] = seats.count - 1
         }
-        return result
+        return result.map { $0 + first }
     }
 }
 

@@ -3,7 +3,9 @@ import SwiftUI
 /// Every show on the phone.
 struct ShowsView: View {
     @EnvironmentObject private var store: ShowStore
+    @EnvironmentObject private var running: Show
     @Environment(\.dismiss) private var dismiss
+    @State private var doomed: ShowRecord?
 
     var body: some View {
         NavigationStack {
@@ -18,11 +20,26 @@ struct ShowsView: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(show.albumTitle).font(.headline)
                             Text("\(show.photos.count) photos, \(show.laughs) laughs, \(store.size(show)) MB"
+                                 + (show.shared == nil ? "" : ", shared")
                                  + (show.saved.isEmpty ? "" : ", in Photos"))
                                 .font(.subheadline).foregroundStyle(.secondary)
                         }
                     }
+                    .swipeActions {
+                        if running.current != show.id {
+                            Button("Delete") { doomed = show }.tint(.red)
+                        }
+                    }
                 }
+            }
+            .confirmationDialog(doomed.map(Farewell.question) ?? "", isPresented: Binding(
+                get: { doomed != nil }, set: { if !$0 { doomed = nil } }), titleVisibility: .visible) {
+                Button("Delete show", role: .destructive) {
+                    if let doomed { store.delete(doomed) }
+                    doomed = nil
+                }
+            } message: {
+                Text(doomed.map(Farewell.detail) ?? "")
             }
             .navigationTitle("Shows")
             .navigationBarTitleDisplayMode(.inline)
@@ -31,12 +48,35 @@ struct ShowsView: View {
     }
 }
 
-/// After the show: the photos, one look for all of them, and the way out to
-/// Photos or the MacBook.
+/// What the phone asks before a show is deleted.
+enum Farewell {
+    static func question(_ show: ShowRecord) -> String {
+        "Delete this show and its \(show.photos.count) photos from the phone?"
+    }
+
+    static func detail(_ show: ShowRecord) -> String {
+        var parts: [String] = []
+        if let shared = show.shared {
+            parts.append("Shared on \(shared.formatted(date: .abbreviated, time: .shortened)).")
+        } else {
+            parts.append("Not shared from this phone yet.")
+        }
+        if show.saved.isEmpty {
+            parts.append(show.shared == nil ? "Not in Photos either: these are the only copies." : "Not copied to Photos.")
+        } else {
+            parts.append("Copies in Photos stay.")
+        }
+        return parts.joined(separator: " ")
+    }
+}
+
+/// After the show: the photos, one look for all of them, and the way out by
+/// the share sheet (AirDrop and the rest) or into Photos.
 struct ReviewView: View {
     let showID: String
     @EnvironmentObject private var store: ShowStore
     @EnvironmentObject private var handover: Handover
+    @EnvironmentObject private var running: Show
     @Environment(\.dismiss) private var dismiss
     @State private var byScore = true
     @State private var sharing: Shared?
@@ -76,15 +116,20 @@ struct ReviewView: View {
         .toolbar {
             ToolbarItem(placement: .destructiveAction) {
                 Button("Delete show", role: .destructive) { askDelete = true }
+                    .disabled(running.current == showID)
             }
         }
-        .confirmationDialog("Delete this show from the app? Copies in Photos stay.", isPresented: $askDelete, titleVisibility: .visible) {
+        .confirmationDialog(show.map(Farewell.question) ?? "", isPresented: $askDelete, titleVisibility: .visible) {
             Button("Delete show", role: .destructive) {
                 if let show { store.delete(show) }
                 dismiss()
             }
+        } message: {
+            Text(show.map(Farewell.detail) ?? "")
         }
-        .sheet(item: $sharing) { ShareSheet(items: $0.urls) }
+        .sheet(item: $sharing) { shared in
+            ShareSheet(items: shared.urls) { sent in if sent { handover.sent(showID) } }
+        }
     }
 
     private func venue(_ show: ShowRecord) -> some View {
@@ -110,7 +155,7 @@ struct ReviewView: View {
                 Button {
                     Task { await handover.saveToPhotos(show.id) }
                 } label: {
-                    Label(show.saved.isEmpty ? "Save to Photos" : "Save again", systemImage: "square.and.arrow.down")
+                    Label(show.saved.isEmpty ? "Copy to Photos" : "Copy again", systemImage: "square.and.arrow.down")
                         .frame(maxWidth: .infinity, minHeight: 44)
                 }
                 .buttonStyle(.bordered)
@@ -120,7 +165,7 @@ struct ReviewView: View {
                         if !urls.isEmpty { sharing = Shared(urls: urls) }
                     }
                 } label: {
-                    Label("AirDrop all", systemImage: "square.and.arrow.up")
+                    Label("Share all", systemImage: "square.and.arrow.up")
                         .frame(maxWidth: .infinity, minHeight: 44)
                 }
                 .buttonStyle(.borderedProminent)
@@ -133,6 +178,16 @@ struct ReviewView: View {
                 }
             } else if !handover.message.isEmpty {
                 Text(handover.message).font(.footnote).foregroundStyle(.secondary)
+            } else {
+                Text("Share all sends the finished photos by AirDrop or to Files. Nothing goes into Photos unless you copy it there.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            if let shared = show.shared, !handover.busy, running.current != show.id {
+                Button(role: .destructive) { askDelete = true } label: {
+                    Label("Shared \(shared.formatted(date: .abbreviated, time: .shortened)). Delete show from the phone",
+                          systemImage: "trash")
+                        .font(.footnote)
+                }
             }
         }
     }

@@ -1,6 +1,6 @@
 # Crowd Camera
 
-An iPhone app for IN YOUR FACE Comedy shows. The phone stands by the stage facing the crowd, hears laughter, shoots a burst per laugh and keeps the photos with the best laughing faces. After the show the photos get a look, go to a Photos album and can be sent to the Mac in one go. The photos are for the website's moments and for Meta ads.
+An iPhone app for IN YOUR FACE Comedy shows. The phone stands by the stage facing the crowd, hears laughter, shoots a burst per laugh and keeps the photos with the best laughing faces. After the show the photos get a look and are sent to the Mac in one go; a copy into a Photos album is optional. A show can take its name from a calendar event. The photos are for the website's moments and for Meta ads.
 
 Harry has no paid Apple developer account. The app is signed with his free Apple ID and stops opening after 7 days; `scripts/install.sh` renews it.
 
@@ -28,7 +28,7 @@ Harry has no paid Apple developer account. The app is signed with his free Apple
 ## Commands
 
 ```sh
-scripts/test.sh                                   # tests (56)
+scripts/test.sh                                   # tests (67)
 swift run crowdlab listen <audio> --csv out.csv   # laughs the phone would hear
 swift run crowdlab auto out.csv [--scale 0.6]     # replay the automatic level
 swift run crowdlab replay lab-out/corpus/*.csv --quiet   # automatic level and music gate over many recordings
@@ -54,6 +54,8 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcodebuild \
 - The build must stay free of warnings from our own code.
 - Nothing may light up or make a sound during a show: no flash, no audio playback, screen dark.
 - Never delete from the Photos library without iOS asking the user. Weeding happens in the app's own show folder.
+- A show folder with photos is deleted only after the user confirms. An empty one goes at Stop without asking.
+- The calendar is read only (`App/Diary.swift`). No code may write, change or delete an event.
 - No Team ID, device id or email in the repo. `install.sh` reads the team from Xcode's settings; `Local.xcconfig` (ignored) can override.
 - The repo is public. `lab-out/` and audience photos stay out of it.
 - When an algorithm or a default changes, change `docs/index.html` in the same commit.
@@ -74,6 +76,8 @@ I can run the tests, the lab, an iOS compile, an install and a launch (`xcrun de
 
 ## State on 11 December 2026
 
-Version 0.3.1 is installed on Harry's iPhone 15 Pro Max: 0.3.0 (music gate, group score, seats) plus his first findings on the phone (show screen sideways only, live battery icon, Stop that never waits on the camera or microphone, no review for an empty show). The self-test passed on 11 Dec (Stop in 13 ms, longest screen stall 208 ms); `ISA.md` C51 to C53 are open, with C25 to C35, C47 and C48. Version 0.1.0 (fixed level, direct save to Photos) worked in a living room test. No real show has been shot.
+Version 0.4.0 adds show names from a calendar chosen in Settings (`ShowName`, `Diary`), carrying on in the same folder on a second Start, sharing without Photos (the copy to Photos is off by default), a delete after sharing, and no folder for a show without photos. None of that has been seen on the phone's screen: `ISA.md` C60 to C63 are open.
+
+Before it, version 0.3.1 on Harry's iPhone 15 Pro Max: 0.3.0 (music gate, group score, seats) plus his first findings on the phone (show screen sideways only, live battery icon, Stop that never waits on the camera or microphone, no review for an empty show). The self-test passed on 11 Dec (Stop in 13 ms, longest screen stall 208 ms); `ISA.md` C51 to C53 are open, with C25 to C35, C47 and C48. Version 0.1.0 (fixed level, direct save to Photos) worked in a living room test. No real show has been shot.
 
 After the first show, tune from the show's folder in the Files app (On My iPhone, Crowd Camera): `log.jsonl` has every laugh, burst score, light and battery reading; `room-N.m4a` is the room sound and can be fed to `crowdlab listen`.

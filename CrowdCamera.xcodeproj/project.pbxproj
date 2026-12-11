@@ -158,10 +158,11 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "Crowd Camera";
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
+				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Crowd Camera reads the calendar you choose to name a show after its event. It never changes the calendar.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Crowd Camera notes where a show took place, so photos carry the venue.";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Crowd Camera photographs the audience when it laughs.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Crowd Camera listens for laughter to know when to take a photo.";
@@ -175,7 +176,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.3.1;
+				MARKETING_VERSION = 0.4.0;
 				PRODUCT_BUNDLE_IDENTIFIER = ch.inyourfacecomedy.crowdcamera;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
@@ -189,10 +190,11 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "Crowd Camera";
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
+				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Crowd Camera reads the calendar you choose to name a show after its event. It never changes the calendar.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Crowd Camera notes where a show took place, so photos carry the venue.";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Crowd Camera photographs the audience when it laughs.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Crowd Camera listens for laughter to know when to take a photo.";
@@ -206,7 +208,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.3.1;
+				MARKETING_VERSION = 0.4.0;
 				PRODUCT_BUNDLE_IDENTIFIER = ch.inyourfacecomedy.crowdcamera;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = NO;

@@ -36,11 +36,14 @@ struct CrowdCameraApp: App {
     @StateObject private var store: ShowStore
     @StateObject private var show: Show
     @StateObject private var handover: Handover
+    @StateObject private var diary: Diary
 
     init() {
         let store = ShowStore()
         _store = StateObject(wrappedValue: store)
-        _show = StateObject(wrappedValue: Show(store: store))
+        let diary = Diary()
+        _diary = StateObject(wrappedValue: diary)
+        _show = StateObject(wrappedValue: Show(store: store, diary: diary))
         _handover = StateObject(wrappedValue: Handover(store: store))
     }
 
@@ -50,6 +53,7 @@ struct CrowdCameraApp: App {
                 .environmentObject(store)
                 .environmentObject(show)
                 .environmentObject(handover)
+                .environmentObject(diary)
                 .preferredColorScheme(.dark)
                 .persistentSystemOverlays(.hidden)
                 .tint(.yellow)

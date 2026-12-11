@@ -51,12 +51,21 @@ final class Handover: ObservableObject {
                               : "\(show.saved.count) saved, \(failed) failed"
     }
 
+    /// The share sheet reported that the photos went somewhere.
+    func sent(_ id: String) {
+        guard var show = store.show(id) else { return }
+        show.shared = Date()
+        store.save(show)
+        message = "Shared. The photos are still on the phone until you delete the show."
+    }
+
     /// Finished photos as files in a temporary folder, for the share sheet.
+    /// Nothing goes into the Photos library on this way out.
     func files(_ id: String) async -> [URL] {
         guard !busy, let show = store.show(id) else { return [] }
         busy = true; done = 0; total = show.photos.count; message = ""
         defer { busy = false }
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("share-\(show.id)", isDirectory: true)
+        let folder = store.shareFolder(show)
         try? FileManager.default.removeItem(at: folder)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         var urls: [URL] = []
@@ -79,12 +88,16 @@ private extension String {
     func leftPadded(_ width: Int) -> String { String(repeating: "0", count: max(0, width - count)) + self }
 }
 
-/// The system share sheet: AirDrop is its first row.
+/// The system share sheet: AirDrop is its first row, Save to Files and the
+/// rest follow. `done` hears whether something was sent.
 struct ShareSheet: UIViewControllerRepresentable {
     let items: [URL]
+    var done: (Bool) -> Void = { _ in }
 
     func makeUIViewController(context: Context) -> UIActivityViewController {
-        UIActivityViewController(activityItems: items, applicationActivities: nil)
+        let sheet = UIActivityViewController(activityItems: items, applicationActivities: nil)
+        sheet.completionWithItemsHandler = { _, completed, _, _ in done(completed) }
+        return sheet
     }
 
     func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}

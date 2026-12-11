@@ -40,6 +40,11 @@ struct ShowView: View {
                         .background(.red.opacity(0.85), in: RoundedRectangle(cornerRadius: 8))
                 }
                 if show.active {
+                    if !show.showTitle.isEmpty {
+                        Text(show.showTitle).font(.footnote.weight(.semibold)).lineLimit(1)
+                            .padding(.horizontal, 12).padding(.vertical, 4)
+                            .background(.black.opacity(0.5), in: Capsule())
+                    }
                     Text(status).font(.subheadline.weight(.semibold))
                         .padding(.horizontal, 12).padding(.vertical, 6)
                         .background(.black.opacity(0.5), in: Capsule())
@@ -199,6 +204,7 @@ struct ShowView: View {
 
 struct SettingsView: View {
     @EnvironmentObject private var show: Show
+    @EnvironmentObject private var diary: Diary
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -227,14 +233,36 @@ struct SettingsView: View {
                     Text("Past the limit the weakest photo of the show is dropped each time a better one comes in. 150 photos are about 400 MB.")
                 }
                 Section {
-                    Toggle("Save to Photos when the show stops", isOn: $show.saveToPhotos)
+                    if diary.allowed {
+                        Picker("Calendar", selection: Binding(get: { diary.chosen }, set: { diary.choose($0) })) {
+                            Text("None").tag("")
+                            ForEach(diary.calendars) { calendar in
+                                Text(calendar.account.isEmpty ? calendar.title : "\(calendar.title) (\(calendar.account))")
+                                    .tag(calendar.id)
+                            }
+                            if !diary.chosen.isEmpty, !diary.calendars.contains(where: { $0.id == diary.chosen }) {
+                                Text(diary.chosenTitle.isEmpty ? "Chosen calendar" : diary.chosenTitle).tag(diary.chosen)
+                            }
+                        }
+                    } else if diary.refused {
+                        Text("Calendar access is off. Settings, Crowd Camera, Calendars: Full Access.")
+                            .foregroundStyle(.secondary)
+                    } else {
+                        Button("Choose a calendar") { Task { await diary.open() } }
+                    }
+                } header: { Text("Show names") } footer: {
+                    Text("With a calendar chosen, a show started from 1 hour before an event to 2 hours after it takes the event's name and start time. Starting again in that time adds to the same show. With no event near, the show is named by date and time. The calendar is only read.")
+                }
+                Section {
+                    Toggle("Copy to Photos when the show stops", isOn: $show.saveToPhotos)
                     Toggle("Record the room sound", isOn: $show.recordSound)
                 } footer: {
-                    Text("Photos go into the folder Crowd Camera, one album per show. The sound is kept in the Files app for tuning.")
+                    Text("Off, the photos stay in the app until you share or delete them. On, they are also copied into the folder Crowd Camera in Photos, one album per show. The sound is kept in the Files app for tuning.")
                 }
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
+            .task { diary.list() }
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
     }

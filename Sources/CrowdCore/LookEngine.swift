@@ -170,6 +170,7 @@ public enum LookEngine {
         if photo.laughing >= 3 { words.append("big laugh") }
         if photo.byHand { words.append("by hand") }
         if let place = show.place, !place.isEmpty { words.append(place) }
+        if let title = show.title, !title.isEmpty { words.append(title) }
         return words
     }
 
@@ -177,6 +178,7 @@ public enum LookEngine {
         let time = DateFormatter()
         time.dateFormat = "d MMM yyyy HH:mm"
         var parts = ["Audience at IN YOUR FACE Comedy"]
+        if let title = show.title, !title.isEmpty { parts.append(title) }
         if let place = show.place, !place.isEmpty { parts.append(place) }
         parts.append(time.string(from: photo.taken))
         if !photo.byHand { parts.append("laugh \(photo.laugh), \(photo.laughing) laughing, score \(String(format: "%.2f", photo.score))") }

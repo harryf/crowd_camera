@@ -12,7 +12,15 @@ final class ShowStore: ObservableObject {
     private var logs: [String: FileHandle] = [:]
     private let thumbs = NSCache<NSString, UIImage>()
 
-    init() { reload() }
+    init() {
+        reload()
+        // Share copies of an earlier run: the share sheet is long gone.
+        let temp = FileManager.default.temporaryDirectory
+        for item in (try? FileManager.default.contentsOfDirectory(at: temp, includingPropertiesForKeys: nil)) ?? []
+        where item.lastPathComponent.hasPrefix("share-") {
+            try? FileManager.default.removeItem(at: item)
+        }
+    }
 
     func reload() {
         let folders = (try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []
@@ -29,19 +37,37 @@ final class ShowStore: ObservableObject {
         folder(show).appendingPathComponent("photos/\(photo.id).heic")
     }
 
-    func newShow() -> ShowRecord {
-        let stamp = DateFormatter()
-        stamp.dateFormat = "yyyy-MM-dd_HHmm"
-        let now = Date()
-        var id = stamp.string(from: now), n = 2
-        while FileManager.default.fileExists(atPath: root.appendingPathComponent(id).path) {
-            id = stamp.string(from: now) + "-\(n)"; n += 1
+    /// Finished photos wait here while the share sheet is open.
+    func shareFolder(_ show: ShowRecord) -> URL {
+        FileManager.default.temporaryDirectory.appendingPathComponent("share-\(show.id)", isDirectory: true)
+    }
+
+    /// The show to record into. With a calendar event the folder carries the
+    /// event's start and name, and starting again inside the same event goes
+    /// on in the same folder. With none it is a new folder named by the
+    /// date and time.
+    func begin(_ event: DiaryEvent?, now: Date = Date()) -> (show: ShowRecord, carriedOn: Bool) {
+        let base = ShowName.folder(title: event?.title, start: event?.start ?? now)
+        if event != nil, var old = show(base) {
+            old.ended = nil
+            try? FileManager.default.createDirectory(at: folder(old).appendingPathComponent("photos"),
+                                                     withIntermediateDirectories: true)
+            save(old)
+            return (old, true)
         }
-        let show = ShowRecord(id: id, started: now)
+        var id = base, n = 2
+        while FileManager.default.fileExists(atPath: root.appendingPathComponent(id).path) {
+            id = base + "-\(n)"; n += 1
+        }
+        var show = ShowRecord(id: id, started: now)
+        if let event {
+            show.title = ShowName.clean(event.title)
+            show.showStart = event.start
+        }
         try? FileManager.default.createDirectory(at: folder(show).appendingPathComponent("photos"),
                                                  withIntermediateDirectories: true)
         save(show)
-        return show
+        return (show, false)
     }
 
     func save(_ show: ShowRecord) {
@@ -67,8 +93,11 @@ final class ShowStore: ObservableObject {
         }
     }
 
+    /// Removes a show from the phone: photos, log, sound and share copies.
     func delete(_ show: ShowRecord) {
+        closeLog(show)
         try? FileManager.default.removeItem(at: folder(show))
+        try? FileManager.default.removeItem(at: shareFolder(show))
         shows.removeAll { $0.id == show.id }
     }
 
