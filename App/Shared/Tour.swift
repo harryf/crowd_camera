@@ -92,14 +92,15 @@ enum Tour {
 
 /// Shows one screen after the other and takes a picture of each.
 struct TourView: View {
-    enum Screen { case show, settings, shows, review, photo }
+    enum Screen { case welcome, show, settings, shows, review, photo }
     @EnvironmentObject private var show: Show
     @EnvironmentObject private var store: ShowStore
-    @State private var stage = Screen.show
+    @State private var stage = Screen.welcome
 
     var body: some View {
         Group {
             switch stage {
+            case .welcome: WelcomeView()
             case .show: ShowView()
             case .settings: SettingsView()
             case .shows: ShowsView()
@@ -116,7 +117,10 @@ struct TourView: View {
     private func pause(_ seconds: Double = 1.2) async { try? await Task.sleep(for: .seconds(seconds)) }
 
     private func run() async {
-        await pause(2)
+        await pause(2.5)
+        Tour.shoot("00-welcome")
+        stage = .show
+        await pause(2.5)
         Tour.shoot("01-idle")
         show.word = "Stopped. 14 photos."
         await pause()
@@ -154,21 +158,10 @@ struct TourView: View {
         Tour.shoot("11-note")
         show.note = ""
 
-        // Comedian mode, on its side and upright. The setting is put back.
+        // Comedian mode stands upright; the screen turns with the mode.
+        // The setting is put back.
         let usual = show.mode
         show.mode = .comedian
-        await pause(2)
-        Tour.shoot("12-comedian-idle-wide")
-        show.aiming = true
-        show.subjectBox = CGRect(x: 330, y: 70, width: 110, height: 230)
-        show.stageMark = CGPoint(x: 385, y: 110)
-        await pause()
-        Tour.shoot("13-comedian-aiming-wide")
-        show.stage = Stage(x: 0.5, y: 0.3, zoom: 1); show.stageWord = "Comedian 1"
-        await pause()
-        Tour.shoot("14-comedian-marked-wide")
-        show.aiming = false; show.stage = nil; show.subjectBox = nil; show.stageMark = nil; show.stageWord = ""
-        Turning.allow(.portrait)
         await pause(2.5)
         Tour.shoot("15-comedian-idle-tall")
         show.aiming = true
@@ -176,7 +169,10 @@ struct TourView: View {
         show.stageMark = CGPoint(x: 185, y: 300)
         await pause()
         Tour.shoot("16-comedian-aiming-tall")
-        show.aiming = false; show.subjectBox = nil; show.stageMark = nil
+        show.stage = Stage(x: 0.5, y: 0.3, zoom: 1); show.stageWord = "Comedian 1"
+        await pause()
+        Tour.shoot("14-comedian-marked-tall")
+        show.aiming = false; show.stage = nil; show.subjectBox = nil; show.stageMark = nil; show.stageWord = ""
         show.phase = .running; show.showTitle = "Comedy Brew"; show.laughs = 12; show.kept = 9; show.battery = 0.71
         show.stageWord = "Comedian 2"; show.level = 0.3; show.line = 0.55
         await pause()

@@ -65,8 +65,7 @@ struct ShowView: View {
             review = Shown(id: id)
             if show.saveToPhotos { Task { await handover.saveToPhotos(id) } }
         }
-        // The show is shot with the phone on its side. Settings and photos
-        // may be read either way up.
+        // Each mode has one way up. Settings and photos may be read either way.
         .onChange(of: settingsOpen || showsOpen || review != nil) { _, reading in
             Turning.allow(reading ? .allButUpsideDown : turns)
         }
@@ -78,9 +77,9 @@ struct ShowView: View {
     }
 
     /// Crowd photos are shot with the phone on its side. A comedian is
-    /// tall, so that phone may stand upright.
+    /// tall, so that phone stands upright, and only upright.
     private var turns: UIInterfaceOrientationMask {
-        Mode.ready(show.mode).upright ? .allButUpsideDown : .landscape
+        Mode.ready(show.mode).upright ? .portrait : .landscape
     }
 
     private var status: (text: String, tone: Tone) {
@@ -116,6 +115,8 @@ struct ShowView: View {
                 }
             } else if show.aiming, show.phase == .idle {
                 zoomMenu
+            } else if show.phase == .idle {
+                RoundIcon(icon: "chevron.left", label: "Choose crowd or comedian") { show.leave() }
             }
             Spacer(minLength: 0)
             if show.phase == .running || show.phase == .framing {
@@ -182,38 +183,22 @@ struct ShowView: View {
         }
     }
 
-    /// Before a show: what the app is, and which way the camera will face.
+    /// Before a show: the mode that was chosen, and for the comedian the way to aim.
     private var chooser: some View {
-        // On its side the phone is wide and low: the name sits beside
-        // the modes, without its second line when that would not fit.
-        // Upright it sits above them.
-        ViewThatFits {
-            HStack(spacing: 22) { lockup(full: true).fixedSize(); modes }
-            HStack(spacing: 18) { lockup(full: false).fixedSize(); modes }
-            VStack(spacing: 18) { lockup(full: true); modes }
-        }
-    }
-
-    private var modes: some View {
-        VStack(spacing: Brand.gap) {
-            HStack(spacing: Brand.gap) {
-                ForEach(Mode.built, id: \.self) { mode in
-                    ModeCard(mode: mode, on: Mode.ready(show.mode) == mode) { show.choose(mode) }
-                }
-            }
+        VStack(spacing: 18) {
+            lockup(full: true)
             if Mode.ready(show.mode).aims {
                 BigButton(title: "Aim at the stage", icon: "scope", kind: .quiet, height: 44) { Task { await show.aim() } }
-                    .frame(width: ModeCard.width * 2 + Brand.gap)
+                    .frame(maxWidth: 308)
             }
         }
-        .fixedSize()
     }
 
     private func lockup(full: Bool) -> some View {
         HStack(spacing: 14) {
             Image("Logo").resizable().scaledToFit().frame(width: 64, height: 64).clipShape(Circle())
             VStack(alignment: .leading, spacing: 2) {
-                Text("Comedy Cam").font(Brand.poster(36)).textCase(.uppercase).kerning(0.8)
+                Text(Mode.ready(show.mode).title + " mode").font(Brand.poster(36)).textCase(.uppercase).kerning(0.8)
                     .foregroundStyle(Brand.cream)
                 if full {
                     Text(Mode.ready(show.mode).promise).font(.subheadline).foregroundStyle(Brand.muted)

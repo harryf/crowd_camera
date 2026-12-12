@@ -1,11 +1,12 @@
 import SwiftUI
 import UIKit
 
-/// Which ways up the screen may be. The show screen is sideways only, so the
-/// phone gets mounted the way the photos are wanted.
+/// Which ways up the screen may be. The app opens upright on the welcome
+/// screen; crowd mode is then sideways only and comedian mode upright only,
+/// so the phone gets mounted the way the photos are wanted.
 @MainActor
 final class AppDelegate: NSObject, UIApplicationDelegate {
-    static var turns: UIInterfaceOrientationMask = .landscape
+    static var turns: UIInterfaceOrientationMask = .portrait
 
     func application(_ application: UIApplication,
                      supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
@@ -50,7 +51,7 @@ struct ComedyCamApp: App {
     var body: some Scene {
         WindowGroup {
             Group {
-                if Tour.wanted { TourView() } else { ShowView() }
+                if Tour.wanted { TourView() } else { RootView() }
             }
                 .environmentObject(store)
                 .environmentObject(show)

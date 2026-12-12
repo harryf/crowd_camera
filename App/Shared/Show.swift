@@ -441,6 +441,22 @@ final class Show: ObservableObject {
         UIApplication.shared.isIdleTimerDisabled = false
     }
 
+    /// A mode was picked on the welcome screen. Not kept: the app asks at each start.
+    @Published var chosen = false
+
+    func enter(_ wanted: Mode) {
+        guard phase == .idle else { return }
+        choose(wanted)
+        chosen = true
+    }
+
+    /// Back to the welcome screen, between shows only.
+    func leave() {
+        guard phase == .idle else { return }
+        endAim()
+        chosen = false
+    }
+
     /// Another mode for the next show.
     func choose(_ wanted: Mode) {
         guard phase == .idle, wanted != mode else { return }

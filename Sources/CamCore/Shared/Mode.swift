@@ -24,6 +24,14 @@ public enum Mode: String, Codable, CaseIterable, Sendable {
         }
     }
 
+    /// How the phone stands, in a few words, on the welcome screen.
+    public var place: String {
+        switch self {
+        case .crowd: return "On its side, by the stage"
+        case .comedian: return "Upright, at the back"
+        }
+    }
+
     /// Where the phone goes, said before Start.
     public var hint: String {
         switch self {
@@ -58,7 +66,7 @@ public enum Mode: String, Codable, CaseIterable, Sendable {
     /// The stage is marked with a tap before the show.
     public var aims: Bool { self == .comedian }
 
-    /// The phone may stand upright. Crowd photos are always on their side.
+    /// The phone stands upright. Crowd photos are always on their side.
     public var upright: Bool { self == .comedian }
 
     /// Where this mode keeps a setting of its own.

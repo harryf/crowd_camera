@@ -18,7 +18,7 @@ A free Apple ID signs the app for 7 days. After that it will not open: plug in a
 
 ## Two modes
 
-The first screen offers **Crowd** and **Comedian** and says where the phone goes. Crowd mode is the rest of this page. Each show is shot in one mode; two phones can shoot both at once.
+The app opens upright on a welcome screen that offers **Crowd** and **Comedian**. Crowd mode then runs with the phone on its side only, comedian mode upright only; the arrow top left of an idle show screen leads back to the choice. Crowd mode is the rest of this page. Each show is shot in one mode; two phones can shoot both at once.
 
 ### Comedian mode
 
