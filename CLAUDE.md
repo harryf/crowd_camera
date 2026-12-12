@@ -48,7 +48,7 @@ scripts/pull.sh [show id | --list]                # phone unlocked: copy shows i
 swift run camlab wear <photo>...                # comedian mode: how alike the people in the pictures look, pair by pair
 swift run camlab learn lab-out/shows/*          # per show: photos by trigger and their fate, passed over, near misses, score against the verdicts
 scripts/install.sh                                # build, sign, install on the plugged in iPhone
-scripts/selftest.sh [comedian|crowd] [aim]              # phone unlocked: start a show, stop at 4 s, print stop time, screen stalls and what was written for learning
+scripts/selftest.sh [comedian|crowd] [aim [back]]|crowd] [aim]              # phone unlocked: start a show, stop at 4 s, print stop time, screen stalls and what was written for learning
 scripts/icon.sh <logo.png>                        # draw the app icon again from the round logo, 1000 px or more (ImageMagick)
 scripts/tour.sh [folder]                          # phone unlocked: a picture of every screen with made-up shows, copied to lab-out/tour
 

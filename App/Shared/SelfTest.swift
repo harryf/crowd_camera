@@ -8,6 +8,25 @@ import Foundation
 enum SelfTest {
     static var wanted: Bool { CommandLine.arguments.contains("-selftest") }
 
+    /// What the live picture's layer is doing, for when the screen is black.
+    static func look(_ show: Show) -> String {
+        guard let layer = show.camera.preview else { return "no preview layer" }
+        var link = "none"
+        if let wire = layer.connection {
+            link = "enabled \(wire.isEnabled) active \(wire.isActive) angle \(Int(wire.videoRotationAngle))"
+        }
+        let size = "\(Int(layer.bounds.width)) x \(Int(layer.bounds.height))"
+        let running = layer.session?.isRunning ?? false
+        // Every layer above it: one that is hidden or see-through hides the picture.
+        var chain: [String] = []
+        var up = layer.superlayer
+        while let current = up {
+            if current.isHidden || current.opacity < 1 { chain.append("\(type(of: current)) hidden \(current.isHidden) opacity \(current.opacity)") }
+            up = current.superlayer
+        }
+        return "layer \(size), hidden \(layer.isHidden), opacity \(layer.opacity), in a view \(layer.superlayer != nil), session set \(layer.session != nil), running \(running), drawing \(layer.isPreviewing), link \(link), dimmed above: \(chain), light \(show.camera.light)"
+    }
+
     static func run(_ show: Show) async {
         let dog = Watchdog()
         dog.start()
@@ -19,8 +38,30 @@ enum SelfTest {
         // `-selftest comedian aim`: aim first, then Start with the usual
         // count, the way a hand does it. Prints what the screen is in.
         if CommandLine.arguments.contains("aim") {
+            // Through the welcome screen, the way a hand does it.
+            say("welcome: chosen \(show.chosen)")
+            // `back`: in as crowd, aim-less, out again, in as comedian: the
+            // way round that makes a second show screen.
+            if CommandLine.arguments.contains("back") {
+                show.enter(.crowd)
+                try? await Task.sleep(for: .seconds(1.5))
+                show.leave()
+                try? await Task.sleep(for: .seconds(1.5))
+                show.enter(.comedian)
+                try? await Task.sleep(for: .seconds(1.5))
+                await show.aim()
+                try? await Task.sleep(for: .seconds(2))
+                say("first aim: \(look(show))")
+                show.leave()
+                try? await Task.sleep(for: .seconds(1.5))
+                say("left: aiming \(show.aiming), chosen \(show.chosen)")
+            }
+            show.enter(.comedian)
+            try? await Task.sleep(for: .seconds(1.5))
+            say("before aim: \(look(show))")
             await show.aim()
             try? await Task.sleep(for: .seconds(2))
+            say("while aiming: \(look(show))")
             say("aiming \(show.aiming), phase \(show.phase), note '\(show.note)'")
             Task { await show.start() }
             for step in 0..<28 {
@@ -32,6 +73,7 @@ enum SelfTest {
             say("done")
             exit(0)
         }
+        show.chosen = true
         say("start, \(show.mode.rawValue) mode")
         Task { await show.start(wait: 0) }
         try? await Task.sleep(for: .seconds(4))

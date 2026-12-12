@@ -38,6 +38,6 @@ struct RootView: View {
     @EnvironmentObject private var show: Show
 
     var body: some View {
-        if show.chosen || SelfTest.wanted { ShowView() } else { WelcomeView() }
+        if show.chosen { ShowView() } else { WelcomeView() }
     }
 }
