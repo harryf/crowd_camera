@@ -49,9 +49,9 @@ final class ShowStore: ObservableObject {
     /// event's start and name, and starting again inside the same event goes
     /// on in the same folder. With none it is a new folder named by the
     /// date and time.
-    func begin(_ event: DiaryEvent?, now: Date = Date()) -> (show: ShowRecord, carriedOn: Bool) {
-        let base = ShowName.folder(title: event?.title, start: event?.start ?? now)
-        if event != nil, var old = show(base) {
+    func begin(_ event: DiaryEvent?, mode: Mode = .crowd, now: Date = Date()) -> (show: ShowRecord, carriedOn: Bool) {
+        let base = ShowName.folder(title: event?.title, start: event?.start ?? now) + mode.folderTail
+        if event != nil, var old = show(base), old.kind == mode {
             old.ended = nil
             try? FileManager.default.createDirectory(at: folder(old).appendingPathComponent("photos"),
                                                      withIntermediateDirectories: true)
@@ -62,7 +62,7 @@ final class ShowStore: ObservableObject {
         while FileManager.default.fileExists(atPath: root.appendingPathComponent(id).path) {
             id = base + "-\(n)"; n += 1
         }
-        var show = ShowRecord(id: id, started: now)
+        var show = ShowRecord(id: id, started: now, mode: mode)
         if let event {
             show.title = ShowName.clean(event.title)
             show.showStart = event.start

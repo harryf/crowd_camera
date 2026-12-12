@@ -1,7 +1,7 @@
 import CoreGraphics
 import Foundation
 import Testing
-@testable import CrowdCore
+@testable import CamCore
 
 @Suite struct ShowNameTests {
     private static let zurich = TimeZone(identifier: "Europe/Zurich")!

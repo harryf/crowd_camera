@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import CrowdCore
+@testable import CamCore
 
 @Suite struct CountdownTests {
     @Test func waitStaysBetweenNoneAndAMinute() {

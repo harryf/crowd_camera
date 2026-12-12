@@ -1,7 +1,7 @@
 import CoreGraphics
 import Foundation
 import Testing
-@testable import CrowdCore
+@testable import CamCore
 
 /// A phone turned by `degrees` about one axis.
 private func facing(_ degrees: Double) -> Facing {

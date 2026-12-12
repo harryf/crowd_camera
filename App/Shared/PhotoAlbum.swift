@@ -2,9 +2,9 @@ import CoreLocation
 import Photos
 
 /// Copies a show's finished photos into the Photos library: a folder
-/// "Crowd Camera" with one album per show.
+/// "Comedy Cam" with one album per show.
 enum PhotoAlbum {
-    static let folderTitle = "Crowd Camera"
+    static let folderTitle = "Comedy Cam"
 
     static func allowed() async -> Bool {
         let status = await PHPhotoLibrary.requestAuthorization(for: .readWrite)

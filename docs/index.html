@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Crowd Camera: how it works</title>
+<title>Comedy Cam: how it works</title>
 <meta name="description" content="An iPhone app that photographs a comedy audience when it laughs. What it does, the algorithms inside, the iOS frameworks used and what to tune.">
 <link rel="icon" href="icon.png">
 <style>
@@ -63,8 +63,8 @@
 <header class="top">
   <img src="icon.png" alt="IN YOUR FACE Comedy logo: a laughing face with a microphone">
   <div>
-    <h1>Crowd Camera</h1>
-    <p class="lede">An iPhone app that photographs a comedy audience when it laughs. This page is for a developer who wants to know how it works and what to adjust.</p>
+    <h1>Comedy Cam</h1>
+    <p class="lede">An iPhone app that photographs a comedy show when the room laughs: the audience today, the comedian next. This page is for a developer who wants to know how it works and what to adjust.</p>
   </div>
 </header>
 
@@ -73,6 +73,7 @@
 <nav class="toc" aria-label="Contents">
   <ol>
     <li><a href="#brief">What it does</a></li>
+    <li><a href="#modes">Two modes, one show</a></li>
     <li><a href="#flow">The path of a laugh</a></li>
     <li><a href="#listen">Hearing the room</a></li>
     <li><a href="#trigger">Deciding it is a laugh</a></li>
@@ -99,9 +100,14 @@
 <p>Two ideas carry the design:</p>
 <ul>
   <li><b>Sound says when, faces say which.</b> The microphone times the burst. Face analysis only runs on the stills afterwards, to pick the keepers. That keeps the battery alive for a whole show.</li>
-  <li><b>The logic runs on a Mac too.</b> Everything that decides something lives in <a href="https://github.com/harryf/crowd_camera/tree/main/Sources/CrowdCore"><code>Sources/CrowdCore</code></a> with no phone hardware in it. Thresholds are set by replaying real show recordings on the Mac, not by guessing at a show.</li>
+  <li><b>The logic runs on a Mac too.</b> Everything that decides something lives in <a href="https://github.com/harryf/crowd_camera/tree/main/Sources/CamCore"><code>Sources/CamCore</code></a> with no phone hardware in it. Thresholds are set by replaying real show recordings on the Mac, not by guessing at a show.</li>
 </ul>
 <p>It is written in Swift and SwiftUI for iOS 17 and later, with only Apple's own frameworks. There is no paid developer account behind it: it is signed with a free Apple ID and installed by cable (<a href="https://github.com/harryf/crowd_camera/blob/main/scripts/install.sh"><code>scripts/install.sh</code></a>), which lasts seven days at a time.</p>
+
+<h2 id="modes">Two modes, one show</h2>
+<p>The app was called Crowd Camera until December 2026. It is Comedy Cam now because it gets a second job: <b>crowd mode</b> faces the audience and is everything described on this page; <b>comedian mode</b> will face the stage from a second phone and is not built yet.</p>
+<p>The code is cut along that line. What every mode needs lives in <code>Shared</code>: the evening itself (start, pause, stop, the count, the black screen), hearing the room, the laugh trigger, the music gate, motion, show names, storage, the look and sharing. What depends on the subject lives in the mode's own folder. The show asks its mode three things through one small protocol, the <code>Director</code>: how far to zoom in, what one photo is worth, and which photos of a burst to keep. Crowd mode answers with face scores, seats and the group rule. A show's index says which mode shot it, and the photos carry "audience" or "comedian" as a keyword.</p>
+<div class="meta"><span><b>Frameworks:</b> none, plain Swift</span><span><b>Code:</b> <a href="https://github.com/harryf/crowd_camera/blob/main/Sources/CamCore/Shared/Mode.swift">CamCore/Shared/Mode.swift</a>, <a href="https://github.com/harryf/crowd_camera/blob/main/App/Shared/Director.swift">App/Shared/Director.swift</a>, <a href="https://github.com/harryf/crowd_camera/blob/main/App/Crowd/CrowdDirector.swift">App/Crowd/CrowdDirector.swift</a>, <a href="https://github.com/harryf/crowd_camera/blob/main/App/Shared/Show.swift">App/Shared/Show.swift</a></span></div>
 
 <h2 id="flow">The path of a laugh</h2>
 <div class="flow" role="img" aria-label="Flow: microphone to sound classifier to room reading to laugh trigger, which fires the camera burst; the burst goes to the face scorer, the burst picker and the show folder; after the show the look engine finishes photos for sharing and for Photos. The automatic level feeds the trigger.">
@@ -128,7 +134,7 @@
 <p>The top row runs all show long. The right column runs once per laugh. The bottom row runs after Stop.</p>
 
 <h2 id="listen">Hearing the room</h2>
-<div class="meta"><span><b>Frameworks:</b> AVFAudio (<code>AVAudioEngine</code>, <code>AVAudioSession</code>), SoundAnalysis</span><span><b>Code:</b> <a href="https://github.com/harryf/crowd_camera/blob/main/App/Listener.swift">App/Listener.swift</a>, <a href="https://github.com/harryf/crowd_camera/blob/main/Sources/CrowdCore/LaughScore.swift">CrowdCore/LaughScore.swift</a></span></div>
+<div class="meta"><span><b>Frameworks:</b> AVFAudio (<code>AVAudioEngine</code>, <code>AVAudioSession</code>), SoundAnalysis</span><span><b>Code:</b> <a href="https://github.com/harryf/crowd_camera/blob/main/App/Shared/Listener.swift">App/Shared/Listener.swift</a>, <a href="https://github.com/harryf/crowd_camera/blob/main/Sources/CamCore/Crowd/LaughScore.swift">CamCore/Crowd/LaughScore.swift</a></span></div>
 <p>A tap on the engine's input node hands microphone buffers to an <code>SNAudioStreamAnalyzer</code>. The analyzer runs Apple's built-in sound classifier (<code>SNClassifySoundRequest</code>, classifier <code>.version1</code>), which knows about 300 sounds. No model was trained for this app. Among its labels are <code>laughter</code>, <code>belly_laugh</code>, <code>giggling</code>, <code>applause</code>, <code>cheering</code>, <code>clapping</code> and <code>speech</code>.</p>
 <p>The classifier looks at a window of one second and the windows overlap by 75%, so a result arrives every quarter second. Each result is reduced to a <code>RoomSound</code>: the strongest laugh label, the strongest cheer label, speech, and music. One number comes out of that:</p>
 <pre><code>reaction = max(laugh, cheer × 0.7)</code></pre>
@@ -146,7 +152,7 @@
 </ul>
 
 <h2 id="trigger">Deciding it is a laugh</h2>
-<div class="meta"><span><b>Frameworks:</b> none, plain Swift</span><span><b>Code:</b> <a href="https://github.com/harryf/crowd_camera/blob/main/Sources/CrowdCore/LaughTrigger.swift">CrowdCore/LaughTrigger.swift</a></span></div>
+<div class="meta"><span><b>Frameworks:</b> none, plain Swift</span><span><b>Code:</b> <a href="https://github.com/harryf/crowd_camera/blob/main/Sources/CamCore/Shared/LaughTrigger.swift">CamCore/Shared/LaughTrigger.swift</a></span></div>
 <p><code>LaughTrigger</code> is a small state machine with no clock and no audio of its own. It is fed readings and returns <code>started</code> and <code>ended</code> events, so it can be tested and replayed.</p>
 <div class="tablewrap"><table>
   <tr><th>Rule</th><th>Default</th><th>Why</th></tr>
@@ -159,7 +165,7 @@
 <p>From the first sound of a laugh to the first shutter is about a second: up to a second of window, plus the confirming reading. Faces peak a few hundred milliseconds into a laugh and hold for a while, and the burst keeps shooting as long as the laugh lasts, so this has been good enough. If the photos turn out to catch the tail of laughs, lower <code>confirm</code> to 1 before anything else.</p>
 
 <h2 id="auto">Learning the room</h2>
-<div class="meta"><span><b>Frameworks:</b> none, plain Swift</span><span><b>Code:</b> <a href="https://github.com/harryf/crowd_camera/blob/main/Sources/CrowdCore/AutoLevel.swift">CrowdCore/AutoLevel.swift</a></span></div>
+<div class="meta"><span><b>Frameworks:</b> none, plain Swift</span><span><b>Code:</b> <a href="https://github.com/harryf/crowd_camera/blob/main/Sources/CamCore/Shared/AutoLevel.swift">CamCore/Shared/AutoLevel.swift</a></span></div>
 <p>A fixed line fails in practice. Every room sounds different to the classifier, an audience is cold in the first half and loud after the break, and the host opens by making everybody clap. <code>AutoLevel</code> moves the line so that roughly the same share of the recent past counts as "a laugh worth a photo".</p>
 <ol>
   <li>For the first two minutes it only listens and the line stays at 0.55. Photos are still taken.</li>
@@ -184,7 +190,7 @@
 </ul>
 
 <h2 id="music">Music and other sounds</h2>
-<div class="meta"><span><b>Frameworks:</b> SoundAnalysis for the readings; the gate is plain Swift</span><span><b>Code:</b> <a href="https://github.com/harryf/crowd_camera/blob/main/Sources/CrowdCore/MusicGate.swift">CrowdCore/MusicGate.swift</a>, <a href="https://github.com/harryf/crowd_camera/blob/main/Sources/CrowdCore/LaughTrigger.swift">CrowdCore/LaughTrigger.swift</a> (<code>blocked</code>)</span></div>
+<div class="meta"><span><b>Frameworks:</b> SoundAnalysis for the readings; the gate is plain Swift</span><span><b>Code:</b> <a href="https://github.com/harryf/crowd_camera/blob/main/Sources/CamCore/Shared/MusicGate.swift">CamCore/Shared/MusicGate.swift</a>, <a href="https://github.com/harryf/crowd_camera/blob/main/Sources/CamCore/Shared/LaughTrigger.swift">CamCore/Shared/LaughTrigger.swift</a> (<code>blocked</code>)</span></div>
 <p>Shows have walk-on music, a jingle when a comedian comes on, and music in the break. Nobody wants photos of those minutes. The classifier has a <code>music</code> label, but it cannot be used as it stands: with a comedian on a microphone it reads 0.3 to 0.6 all night, and in a silent pause it climbs to 0.8 for a few seconds. Real music looks different in one way. It reads high while <code>speech</code> reads low, and it stays like that.</p>
 <p><code>MusicGate</code> keeps slow averages of both readings (about 8 seconds) and has three rules:</p>
 <div class="tablewrap"><table>
@@ -213,7 +219,7 @@
 </ul>
 
 <h2 id="camera">The camera and the burst</h2>
-<div class="meta"><span><b>Frameworks:</b> AVFoundation (<code>AVCaptureSession</code>, <code>AVCapturePhotoOutput</code>)</span><span><b>Code:</b> <a href="https://github.com/harryf/crowd_camera/blob/main/App/Camera.swift">App/Camera.swift</a>, <a href="https://github.com/harryf/crowd_camera/blob/main/App/Show.swift">App/Show.swift</a></span></div>
+<div class="meta"><span><b>Frameworks:</b> AVFoundation (<code>AVCaptureSession</code>, <code>AVCapturePhotoOutput</code>)</span><span><b>Code:</b> <a href="https://github.com/harryf/crowd_camera/blob/main/App/Shared/Camera.swift">App/Shared/Camera.swift</a>, <a href="https://github.com/harryf/crowd_camera/blob/main/App/Shared/Show.swift">App/Shared/Show.swift</a></span></div>
 <p>The session uses the phone's combined back camera (<code>.builtInTripleCamera</code>, falling back to simpler ones). That is one device whose zoom runs from 0.5x to the telephoto while the phone picks the lens. Stills come from <code>AVCapturePhotoOutput</code>, so they go through the real photo pipeline and not through video frames.</p>
 <div class="tablewrap"><table>
   <tr><th>Setting</th><th>Value</th><th>Why</th></tr>
@@ -233,7 +239,7 @@
 </ul>
 
 <h2 id="framing">Zooming to the crowd</h2>
-<div class="meta"><span><b>Frameworks:</b> AVFoundation (<code>AVCaptureVideoDataOutput</code>), Vision (<code>VNDetectFaceRectanglesRequest</code>)</span><span><b>Code:</b> <a href="https://github.com/harryf/crowd_camera/blob/main/Sources/CrowdCore/Framing.swift">CrowdCore/Framing.swift</a>, <a href="https://github.com/harryf/crowd_camera/blob/main/App/Camera.swift">App/Camera.swift</a> (<code>watchFaces</code>)</span></div>
+<div class="meta"><span><b>Frameworks:</b> AVFoundation (<code>AVCaptureVideoDataOutput</code>), Vision (<code>VNDetectFaceRectanglesRequest</code>)</span><span><b>Code:</b> <a href="https://github.com/harryf/crowd_camera/blob/main/Sources/CamCore/Crowd/Framing.swift">CamCore/Crowd/Framing.swift</a>, <a href="https://github.com/harryf/crowd_camera/blob/main/App/Shared/Camera.swift">App/Shared/Camera.swift</a> (<code>watchFaces</code>)</span></div>
 <p>A tap on Start first waits for the phone to be put in its place, for when the button cannot be reached there: the show begins once the phone has stood still for 3 seconds (see <a href="#motion">Standing still, and moved</a>), or when the count runs out (10 seconds unless changed under the gear, 0 to 60). Camera, microphone and the show's folder wait until then, and Stop during the count calls the start off. Resume after a pause counts down the same way, and the app then treats the phone as moved: the automatic level starts a new two minute learning from the line it had (<code>AutoLevel(start:)</code>), the music gate starts fresh, and seats get new numbers. Then, at Start and after every pause, the app watches the picture for 12 seconds at 1x. About once a second a video frame goes to Vision's face detector and every face box is collected. <code>Framing.zoom</code> then asks: how far from the centre does the furthest face reach? Zoom is about the centre of the frame, so that one number decides it.</p>
 <pre><code>zoom = 0.5 / (furthest reach from centre + 0.12 margin), held between 1 and 2.5</code></pre>
 <p>With fewer than two faces it stays at 1x. After the 12 seconds the video output is switched off again, so this costs almost no battery.</p>
@@ -245,7 +251,7 @@
 </ul>
 
 <h2 id="motion">Standing still, and moved</h2>
-<div class="meta"><span><b>Frameworks:</b> Core Motion</span><span><b>Code:</b> <a href="https://github.com/harryf/crowd_camera/blob/main/Sources/CrowdCore/Steady.swift">CrowdCore/Steady.swift</a> (<code>Steady</code>, <code>Level</code>, <code>Position</code>), <a href="https://github.com/harryf/crowd_camera/blob/main/App/Mover.swift">App/Mover.swift</a>, <a href="https://github.com/harryf/crowd_camera/blob/main/App/Show.swift">App/Show.swift</a> (<code>felt</code>)</span></div>
+<div class="meta"><span><b>Frameworks:</b> Core Motion</span><span><b>Code:</b> <a href="https://github.com/harryf/crowd_camera/blob/main/Sources/CamCore/Shared/Steady.swift">CamCore/Shared/Steady.swift</a> (<code>Steady</code>, <code>Level</code>, <code>Position</code>), <a href="https://github.com/harryf/crowd_camera/blob/main/App/Shared/Mover.swift">App/Shared/Mover.swift</a>, <a href="https://github.com/harryf/crowd_camera/blob/main/App/Shared/Show.swift">App/Shared/Show.swift</a> (<code>felt</code>)</span></div>
 <p>Much of the app assumes the phone does not move: seats are positions in the picture, and the zoom was fitted to where the crowd was. <code>Mover</code> reads Core Motion's fused device motion (gyroscope and accelerometer) 20 times a second, in the frame <code>xArbitraryZVertical</code>, which needs no magnet. Each reading gives a turning speed, a push with gravity taken out, the direction of gravity, and which way the phone faces. The compass is not used: next to speakers and metal stands it would be wrong, and the gyroscope already says how far the phone turned. No permission is asked for.</p>
 <p><code>Steady</code> turns the readings into three things.</p>
 <ul>
@@ -267,7 +273,7 @@
 </ul>
 
 <h2 id="faces">Scoring faces</h2>
-<div class="meta"><span><b>Frameworks:</b> Vision (<code>VNDetectFaceLandmarksRequest</code>, <code>VNDetectFaceCaptureQualityRequest</code>), ImageIO</span><span><b>Code:</b> <a href="https://github.com/harryf/crowd_camera/blob/main/Sources/CrowdCore/FaceScorer.swift">CrowdCore/FaceScorer.swift</a></span></div>
+<div class="meta"><span><b>Frameworks:</b> Vision (<code>VNDetectFaceLandmarksRequest</code>, <code>VNDetectFaceCaptureQualityRequest</code>), ImageIO</span><span><b>Code:</b> <a href="https://github.com/harryf/crowd_camera/blob/main/Sources/CamCore/Crowd/FaceScorer.swift">CamCore/Crowd/FaceScorer.swift</a></span></div>
 <p>Vision has no smile or laugh score, so the app measures the mouth itself. Each photo of a burst is shrunk to 1800 px on the long side and sent through Vision's landmark detector. For every face it takes the lip outlines, levels them by the face's roll angle, and reads two numbers:</p>
 <ul>
   <li><b>Mouth opening</b>: height of the inner lips over the width of the mouth. A closed mouth is near 0, a laugh is 0.3 and up.</li>
@@ -297,7 +303,7 @@ photo score = (worth₁ + 0.8·worth₂ + 0.6·worth₃ + 0.4·worth₄)
 </ul>
 
 <h2 id="people">Not the same people every time</h2>
-<div class="meta"><span><b>Frameworks:</b> none, plain Swift (positions come from Vision's face boxes)</span><span><b>Code:</b> <a href="https://github.com/harryf/crowd_camera/blob/main/Sources/CrowdCore/Seats.swift">CrowdCore/Seats.swift</a> (<code>Seats</code>, <code>Variety</code>), <a href="https://github.com/harryf/crowd_camera/blob/main/Sources/CrowdCore/BurstPicker.swift">CrowdCore/BurstPicker.swift</a></span></div>
+<div class="meta"><span><b>Frameworks:</b> none, plain Swift (positions come from Vision's face boxes)</span><span><b>Code:</b> <a href="https://github.com/harryf/crowd_camera/blob/main/Sources/CamCore/Crowd/Seats.swift">CamCore/Crowd/Seats.swift</a> (<code>Seats</code>, <code>Variety</code>), <a href="https://github.com/harryf/crowd_camera/blob/main/Sources/CamCore/Crowd/BurstPicker.swift">CamCore/Crowd/BurstPicker.swift</a></span></div>
 <p>One table that laughs at everything can fill a show's photos. The app does not recognise faces and stores nothing about who anybody is. It uses the fact that the phone stands still: a face in the same spot is the same person.</p>
 <ul>
   <li><code>Seats</code> gives every face a seat number. A face belongs to a known seat when its centre is within 0.9 face heights of it and its size is within a factor of two; otherwise it gets a new seat. Seats follow people slowly as they shift. Positions are divided by the zoom, so seats survive the camera zooming in or out after a pause.</li>
@@ -315,7 +321,7 @@ photo score = (worth₁ + 0.8·worth₂ + 0.6·worth₃ + 0.4·worth₄)
 </ul>
 
 <h2 id="keep">Which photos stay</h2>
-<div class="meta"><span><b>Frameworks:</b> Foundation</span><span><b>Code:</b> <a href="https://github.com/harryf/crowd_camera/blob/main/Sources/CrowdCore/BurstPicker.swift">CrowdCore/BurstPicker.swift</a>, <a href="https://github.com/harryf/crowd_camera/blob/main/Sources/CrowdCore/ShowRecord.swift">CrowdCore/ShowRecord.swift</a> (<code>Budget</code>), <a href="https://github.com/harryf/crowd_camera/blob/main/App/ShowStore.swift">App/ShowStore.swift</a></span></div>
+<div class="meta"><span><b>Frameworks:</b> Foundation</span><span><b>Code:</b> <a href="https://github.com/harryf/crowd_camera/blob/main/Sources/CamCore/Crowd/BurstPicker.swift">CamCore/Crowd/BurstPicker.swift</a>, <a href="https://github.com/harryf/crowd_camera/blob/main/Sources/CamCore/Shared/ShowRecord.swift">CamCore/Shared/ShowRecord.swift</a> (<code>Budget</code>), <a href="https://github.com/harryf/crowd_camera/blob/main/App/Shared/ShowStore.swift">App/Shared/ShowStore.swift</a></span></div>
 <p>Two filters, both simple:</p>
 <ul>
   <li><code>BurstPicker</code> keeps the best 2 photos of a burst, and none that score under 0.12. A laugh with nobody visibly laughing leaves nothing. Scores here are the ones faded for people the show already has (previous section).</li>
@@ -331,7 +337,7 @@ photo score = (worth₁ + 0.8·worth₂ + 0.6·worth₃ + 0.4·worth₄)
 <p>A show that is stopped with no photos in its folder is deleted on the spot, log and sound included. A folder with photos is only ever deleted by the user, after a confirmation that says whether the photos were shared or copied to Photos.</p>
 
 <h2 id="name">Naming the show</h2>
-<div class="meta"><span><b>Frameworks:</b> EventKit, Foundation</span><span><b>Code:</b> <a href="https://github.com/harryf/crowd_camera/blob/main/Sources/CrowdCore/ShowName.swift">CrowdCore/ShowName.swift</a>, <a href="https://github.com/harryf/crowd_camera/blob/main/App/Diary.swift">App/Diary.swift</a>, <a href="https://github.com/harryf/crowd_camera/blob/main/App/ShowStore.swift">App/ShowStore.swift</a> (<code>begin</code>)</span></div>
+<div class="meta"><span><b>Frameworks:</b> EventKit, Foundation</span><span><b>Code:</b> <a href="https://github.com/harryf/crowd_camera/blob/main/Sources/CamCore/Shared/ShowName.swift">CamCore/Shared/ShowName.swift</a>, <a href="https://github.com/harryf/crowd_camera/blob/main/App/Shared/Diary.swift">App/Shared/Diary.swift</a>, <a href="https://github.com/harryf/crowd_camera/blob/main/App/Shared/ShowStore.swift">App/Shared/ShowStore.swift</a> (<code>begin</code>)</span></div>
 <p>A show's folder can take its name from a calendar. Settings lists the phone's calendars (<code>EKEventStore.calendars(for: .event)</code>, full access asked once) and stores the chosen one's identifier, with its title as a fallback because identifiers can change after a sync. Nothing is tied to one calendar, and the app only reads.</p>
 <p>At Start, <code>Diary</code> fetches the chosen calendar's events of the day before and after, drops all-day and cancelled ones, and hands them to <code>ShowName.match</code>:</p>
 <ol>
@@ -348,7 +354,7 @@ photo score = (worth₁ + 0.8·worth₂ + 0.6·worth₃ + 0.4·worth₄)
 </ul>
 
 <h2 id="look">The look after the show</h2>
-<div class="meta"><span><b>Frameworks:</b> Core Image, ImageIO</span><span><b>Code:</b> <a href="https://github.com/harryf/crowd_camera/blob/main/Sources/CrowdCore/LookEngine.swift">CrowdCore/LookEngine.swift</a>, <a href="https://github.com/harryf/crowd_camera/blob/main/App/ReviewView.swift">App/ReviewView.swift</a></span></div>
+<div class="meta"><span><b>Frameworks:</b> Core Image, ImageIO</span><span><b>Code:</b> <a href="https://github.com/harryf/crowd_camera/blob/main/Sources/CamCore/Shared/LookEngine.swift">CamCore/Shared/LookEngine.swift</a>, <a href="https://github.com/harryf/crowd_camera/blob/main/App/Shared/ReviewView.swift">App/Shared/ReviewView.swift</a></span></div>
 <p>The aim is a photo that looks like a night at a comedy club, not like a photo shoot: faces readable, the room still dark, warm light, some grain left. A <code>Look</code> is four values (preset, strength, crop on or off, a brightness nudge). The show has one, and any photo can carry its own.</p>
 <h3>Crop</h3>
 <p>A photo from a phone that stood crooked is turned level first (see <a href="#motion">Standing still, and moved</a>). <code>LookEngine.cropRect</code> uses the face boxes stored with each photo. It takes the lead faces (worth at least 40% of the best), and cuts so that the tallest of them is about a seventh of the picture's height. The crop keeps the photo's shape, is never smaller than 60% of the photo, and places the faces 42% from the top so that a headline fits underneath. If the result would be 90% of the photo or more, the photo is left whole.</p>
@@ -372,10 +378,10 @@ photo score = (worth₁ + 0.8·worth₂ + 0.6·worth₃ + 0.4·worth₄)
 </ul>
 
 <h2 id="out">Sharing, labels, Photos</h2>
-<div class="meta"><span><b>Frameworks:</b> PhotoKit, ImageIO, Core Location, UIKit</span><span><b>Code:</b> <a href="https://github.com/harryf/crowd_camera/blob/main/App/PhotoAlbum.swift">App/PhotoAlbum.swift</a>, <a href="https://github.com/harryf/crowd_camera/blob/main/App/Handover.swift">App/Handover.swift</a>, <a href="https://github.com/harryf/crowd_camera/blob/main/App/Locator.swift">App/Locator.swift</a></span></div>
+<div class="meta"><span><b>Frameworks:</b> PhotoKit, ImageIO, Core Location, UIKit</span><span><b>Code:</b> <a href="https://github.com/harryf/crowd_camera/blob/main/App/Shared/PhotoAlbum.swift">App/Shared/PhotoAlbum.swift</a>, <a href="https://github.com/harryf/crowd_camera/blob/main/App/Shared/Handover.swift">App/Shared/Handover.swift</a>, <a href="https://github.com/harryf/crowd_camera/blob/main/App/Shared/Locator.swift">App/Shared/Locator.swift</a></span></div>
 <p><b>Export.</b> <code>LookEngine.export</code> renders a photo with its look to a JPEG and writes labels into the file with ImageIO: IPTC keywords (IN YOUR FACE Comedy, audience, laughing, big laugh, the venue, the show name), a caption with the show name, the laugh number and score, the GPS position, and the original EXIF data. PhotoKit gives apps no tag field, so the file is the only place for them. macOS reads them; the iPhone's Photos app may not show them.</p>
 <p><b>Sharing.</b> "Share all" renders every photo to a temporary folder and opens <code>UIActivityViewController</code> with the files. AirDrop is its first row; Save to Files and the rest follow. Nothing goes into the Photos library on this way out. When the sheet reports that something was sent, the show is marked as shared and offers a button to delete it from the phone. The temporary copies go when the show is deleted and at the next launch.</p>
-<p><b>Photos.</b> "Copy to Photos" puts the finished photos into a folder "Crowd Camera" (<code>PHCollectionList</code>) with one album per show, named by the show or by date and venue. It is off by default, with a switch in Settings to do it at every Stop. Each asset gets the capture time and the location. Copying a show again deletes the earlier copies first, which iOS confirms with the user.</p>
+<p><b>Photos.</b> "Copy to Photos" puts the finished photos into a folder "Comedy Cam" (<code>PHCollectionList</code>) with one album per show, named by the show or by date and venue. It is off by default, with a switch in Settings to do it at every Stop. Each asset gets the capture time and the location. Copying a show again deletes the earlier copies first, which iOS confirms with the user.</p>
 <p><b>Place.</b> <code>CLLocationManager</code> asks for one position at Start, and <code>CLGeocoder</code> turns it into a name. A venue name typed in the review screen is remembered and reused within 150 metres.</p>
 
 <h2 id="tune">What to tune, in one table</h2>
@@ -406,16 +412,16 @@ photo score = (worth₁ + 0.8·worth₂ + 0.6·worth₃ + 0.4·worth₄)
 <p>The rule of the repo: change a number after a replay in the lab, and keep the tests green.</p>
 
 <h2 id="lab">The Mac lab</h2>
-<div class="meta"><span><b>Code:</b> <a href="https://github.com/harryf/crowd_camera/blob/main/Sources/crowdlab/main.swift">Sources/crowdlab/main.swift</a>, <a href="https://github.com/harryf/crowd_camera/blob/main/Tests/CrowdCoreTests/CrowdCoreTests.swift">Tests/CrowdCoreTests</a>, <a href="https://github.com/harryf/crowd_camera/blob/main/Package.swift">Package.swift</a></span></div>
-<p>SoundAnalysis, Vision, Core Image and ImageIO all exist on macOS, so <code>CrowdCore</code> runs there unchanged. <code>crowdlab</code> is a command line tool around it:</p>
-<pre><code>swift run crowdlab listen show.m4a --csv show.csv    # the laughs the phone would hear
-swift run crowdlab replay *.csv --quiet              # automatic line and music gate over many recordings
-swift run crowdlab auto show.csv --scale 0.6         # replay the automatic level, here on a quieter room
-swift run crowdlab faces photo1.jpg photo2.jpg --detail
-swift run crowdlab look photo.jpg --out finished.jpg --preset club
+<div class="meta"><span><b>Code:</b> <a href="https://github.com/harryf/crowd_camera/blob/main/Sources/camlab/main.swift">Sources/camlab/main.swift</a>, <a href="https://github.com/harryf/crowd_camera/blob/main/Tests/CamCoreTests/CamCoreTests.swift">Tests/CamCoreTests</a>, <a href="https://github.com/harryf/crowd_camera/blob/main/Package.swift">Package.swift</a></span></div>
+<p>SoundAnalysis, Vision, Core Image and ImageIO all exist on macOS, so <code>CamCore</code> runs there unchanged. <code>camlab</code> is a command line tool around it:</p>
+<pre><code>swift run camlab listen show.m4a --csv show.csv    # the laughs the phone would hear
+swift run camlab replay *.csv --quiet              # automatic line and music gate over many recordings
+swift run camlab auto show.csv --scale 0.6         # replay the automatic level, here on a quieter room
+swift run camlab faces photo1.jpg photo2.jpg --detail
+swift run camlab look photo.jpg --out finished.jpg --preset club
 scripts/test.sh                                      # 56 tests</code></pre>
 <p>The room sound the phone records at a show can go straight into <code>listen</code>. Two tests replay real readings: a heckle exchange, so a change to the trigger that loses real laughs fails, and a set that opens with walk-on music, so a change to the gate that lets the music through fails.</p>
-<p>The iPhone project (<a href="https://github.com/harryf/crowd_camera/blob/main/CrowdCamera.xcodeproj/project.pbxproj"><code>CrowdCamera.xcodeproj</code></a>) is written by hand and points at the <code>App</code> and <code>Sources/CrowdCore</code> folders as they are. A new Swift file needs no project edit.</p>
+<p>The iPhone project (<a href="https://github.com/harryf/crowd_camera/blob/main/ComedyCam.xcodeproj/project.pbxproj"><code>ComedyCam.xcodeproj</code></a>) is written by hand and points at the <code>App</code> and <code>Sources/CamCore</code> folders as they are. A new Swift file needs no project edit.</p>
 
 <h2 id="open">Not proven yet</h2>
 <ul>
@@ -435,7 +441,7 @@ scripts/test.sh                                      # 56 tests</code></pre>
 </main>
 
 <footer>
-  <p>Crowd Camera 0.6.0, December 2026. Source: <a href="https://github.com/harryf/crowd_camera">github.com/harryf/crowd_camera</a>. How it looks: <a href="https://github.com/harryf/crowd_camera/blob/main/DESIGN.md">DESIGN.md</a>. Audience members are told when they buy tickets that photos may be taken, and photos are deleted on request.</p>
+  <p>Comedy Cam 0.7.0, December 2026. Source: <a href="https://github.com/harryf/crowd_camera">github.com/harryf/crowd_camera</a>. How it looks: <a href="https://github.com/harryf/crowd_camera/blob/main/DESIGN.md">DESIGN.md</a>. Audience members are told when they buy tickets that photos may be taken, and photos are deleted on request.</p>
 </footer>
 
 </body>

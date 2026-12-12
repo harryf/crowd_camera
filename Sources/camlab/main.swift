@@ -1,12 +1,12 @@
 import AVFoundation
 import CoreImage
-import CrowdCore
+import CamCore
 import Foundation
 import SoundAnalysis
 
-// crowdlab: runs the phone's logic on the Mac over real material.
-//   crowdlab listen <audio file> [--window 1.0] [--overlap 0.75] [--csv out.csv]
-//   crowdlab faces <image>...
+// camlab: runs the phone's logic on the Mac over real material.
+//   camlab listen <audio file> [--window 1.0] [--overlap 0.75] [--csv out.csv]
+//   camlab faces <image>...
 
 final class Collector: NSObject, SNResultsObserving {
     var rows: [RoomSound] = []
@@ -202,9 +202,9 @@ do {
     default: throw LabError.usage("listen <audio> | replay <csv>... | auto <csv> | faces <image>... | look <photo> --out <file>")
     }
 } catch LabError.usage(let text) {
-    FileHandle.standardError.write("usage: crowdlab \(text)\n".data(using: .utf8)!)
+    FileHandle.standardError.write("usage: camlab \(text)\n".data(using: .utf8)!)
     exit(2)
 } catch {
-    FileHandle.standardError.write("crowdlab: \(error)\n".data(using: .utf8)!)
+    FileHandle.standardError.write("camlab: \(error)\n".data(using: .utf8)!)
     exit(1)
 }

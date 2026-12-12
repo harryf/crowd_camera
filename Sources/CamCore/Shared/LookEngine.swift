@@ -185,7 +185,7 @@ public enum LookEngine {
     }
 
     public static func keywords(photo: PhotoRecord, show: ShowRecord) -> [String] {
-        var words = ["IN YOUR FACE Comedy", "Crowd Camera", "audience"]
+        var words = ["IN YOUR FACE Comedy", "Comedy Cam", show.kind.subject]
         if photo.laughing > 0 { words.append("laughing") }
         if photo.laughing >= 3 { words.append("big laugh") }
         if photo.byHand { words.append("by hand") }
@@ -198,7 +198,7 @@ public enum LookEngine {
     public static func caption(photo: PhotoRecord, show: ShowRecord) -> String {
         let time = DateFormatter()
         time.dateFormat = "d MMM yyyy HH:mm"
-        var parts = ["Audience at IN YOUR FACE Comedy"]
+        var parts = [show.kind.captionLead]
         if let title = show.title, !title.isEmpty { parts.append(title) }
         if let place = show.place, !place.isEmpty { parts.append(place) }
         parts.append(time.string(from: photo.taken))

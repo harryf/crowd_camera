@@ -130,9 +130,9 @@ struct ShowView: View {
         HStack(spacing: 14) {
             Image("Logo").resizable().scaledToFit().frame(width: 64, height: 64).clipShape(Circle())
             VStack(alignment: .leading, spacing: 2) {
-                Text("Crowd Camera").font(Brand.poster(36)).textCase(.uppercase).kerning(0.8)
+                Text("Comedy Cam").font(Brand.poster(36)).textCase(.uppercase).kerning(0.8)
                     .foregroundStyle(Brand.cream)
-                Text("Hears the laugh, takes the photo.").font(.subheadline).foregroundStyle(Brand.muted)
+                Text(Mode.ready(show.mode).promise).font(.subheadline).foregroundStyle(Brand.muted)
             }
             .lineLimit(1).minimumScaleFactor(0.6)
         }
@@ -150,7 +150,7 @@ struct ShowView: View {
             } else if !show.word.isEmpty {
                 StatusPill(text: show.word, tone: .good)
             } else {
-                Text("Stand the phone on its side, facing the crowd. Then Start.")
+                Text(Mode.ready(show.mode).hint)
                     .font(.subheadline).foregroundStyle(Brand.muted).lineLimit(1).minimumScaleFactor(0.7)
             }
             Spacer(minLength: 0)
@@ -309,7 +309,7 @@ struct SettingsView: View {
                             }
                         }
                     } else if diary.refused {
-                        Text("Calendar access is off. Settings, Crowd Camera, Calendars: Full Access.")
+                        Text("Calendar access is off. Settings, Comedy Cam, Calendars: Full Access.")
                             .foregroundStyle(.secondary)
                     } else {
                         Button("Choose a calendar") { Task { await diary.open() } }
@@ -321,7 +321,7 @@ struct SettingsView: View {
                     Toggle("Copy to Photos when the show stops", isOn: $show.saveToPhotos)
                     Toggle("Record the room sound", isOn: $show.recordSound)
                 } footer: {
-                    Text("Off, the photos stay in the app until you share or delete them. On, they are also copied into the folder Crowd Camera in Photos, one album per show. The sound is kept in the Files app for tuning.")
+                    Text("Off, the photos stay in the app until you share or delete them. On, they are also copied into the folder Comedy Cam in Photos, one album per show. The sound is kept in the Files app for tuning.")
                 }
                 Section {
                     LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")

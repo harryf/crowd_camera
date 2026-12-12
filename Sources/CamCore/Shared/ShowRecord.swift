@@ -101,11 +101,16 @@ public struct ShowRecord: Codable, Identifiable, Sendable, Equatable {
     public var showStart: Date?
     /// When the photos last left the phone through the share sheet.
     public var shared: Date?
+    /// What the camera was pointed at. Nil in shows from before modes.
+    public var mode: Mode?
 
-    public init(id: String, started: Date) {
+    public init(id: String, started: Date, mode: Mode = .crowd) {
         self.id = id; self.started = started; self.look = Look(); self.photos = []
-        self.laughs = 0; self.saved = [:]
+        self.laughs = 0; self.saved = [:]; self.mode = mode
     }
+
+    /// The show's mode; shows from before modes were crowd shows.
+    public var kind: Mode { mode ?? .crowd }
 
     /// Name of the show's album in Photos.
     public var albumTitle: String {

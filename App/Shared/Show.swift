@@ -4,6 +4,8 @@ import SwiftUI
 import UIKit
 
 /// Runs a show: learns the room, hears a laugh, takes a burst, keeps the best.
+/// What is the same in every mode lives here; what depends on the subject
+/// is asked of the mode's `Director`.
 @MainActor
 final class Show: ObservableObject {
     enum Phase { case idle, countdown, framing, running, paused, stopping }
@@ -34,6 +36,8 @@ final class Show: ObservableObject {
     /// photos meanwhile.
     @Published var moving = false
 
+    /// What the camera is pointed at. Takes effect at the next Start.
+    @AppStorage("mode") var mode = Mode.crowd
     @AppStorage("sensitivity") var sensitivity: Sensitivity = .auto
     /// 0 means work it out from the faces.
     @AppStorage("zoom") var zoom = 0.0
@@ -55,7 +59,7 @@ final class Show: ObservableObject {
     private var trigger = LaughTrigger()
     private var auto = AutoLevel()
     private var gate = MusicGate()
-    private var seats = Seats()
+    private var director: Director = CrowdDirector()
     private let mover = Mover()
     private var steady = Steady()
     /// Which place the phone stands in, counted per show from 1.
@@ -93,8 +97,8 @@ final class Show: ObservableObject {
         guard phase == .idle else { return }
         note = ""
         word = ""
-        guard await Camera.allowed() else { note = "Camera access is off. Settings, Crowd Camera."; return }
-        guard await Listener.allowed() else { note = "Microphone access is off. Settings, Crowd Camera."; return }
+        guard await Camera.allowed() else { note = "Camera access is off. Settings, Comedy Cam."; return }
+        guard await Listener.allowed() else { note = "Microphone access is off. Settings, Comedy Cam."; return }
         guard phase == .idle else { return }
         steady = Steady()
         moving = false
@@ -104,7 +108,8 @@ final class Show: ObservableObject {
         guard await countDown(Countdown.clamp(wait ?? countdown)) else { return }
         // A show from the calendar goes on in its own folder if it was
         // started before; laughs and seats count on from there.
-        let begun = store.begin(diary.show())
+        director = Directors.make(Mode.ready(mode))
+        let begun = store.begin(diary.show(), mode: director.mode)
         let show = begun.show
         record = show
         laughs = show.laughs; kept = show.photos.count; added = 0
@@ -112,7 +117,7 @@ final class Show: ObservableObject {
         clockStart = Date()
         auto = AutoLevel()
         gate = MusicGate()
-        seats = Seats(first: Seats.next(after: show.photos))
+        director.reset(after: show.photos)
         // A new Start may be a new place: its photos get their own number.
         position = Position.next(after: show.photos)
         trigger = LaughTrigger(on: sensitivity.on)
@@ -133,7 +138,7 @@ final class Show: ObservableObject {
         store.log(show, "start", ["sensitivity": sensitivity.rawValue, "zoom": zoom, "keep": keepPerLaugh,
                                   "limit": photoLimit, "battery": battery,
                                   "show": show.title ?? "", "carried_on": begun.carriedOn,
-                                  "position": position])
+                                  "position": position, "mode": director.mode.rawValue])
         Task { await self.findPlace() }
         frame()
     }
@@ -182,7 +187,7 @@ final class Show: ObservableObject {
         // `frame` below finds the crowd again.
         if sensitivity == .auto { auto = AutoLevel(start: trigger.on) }
         gate = MusicGate()
-        seats = Seats(first: Seats.next(after: show.photos))
+        director.reset(after: show.photos)
         if movedInPause { nextPosition() }
         movedInPause = false
         guard await open() else { return }
@@ -267,20 +272,20 @@ final class Show: ObservableObject {
         level = 0
     }
 
-    /// Looks at the crowd for a few seconds and zooms in to fit it. Runs at
-    /// the start and after every pause, because people move.
+    /// Lets the mode look through the camera and zoom in to fit. Runs at the
+    /// start, after every pause and in a new place, because people move.
     private func frame() {
         framing?.cancel()
         phase = .framing
         framing = Task {
             if zoom == 0 {
-                let faces = await camera.watchFaces(seconds: 12)
+                let found = await director.frame(with: camera)
                 // Stopped, paused or started again meanwhile: not ours any more.
                 guard !Task.isCancelled, phase == .framing else { return }
-                let fit = (Framing.zoom(for: faces) * 10).rounded() / 10
+                let fit = found.zoom
                 zoomNow = fit
                 camera.setZoom(fit)
-                if let show = record { store.log(show, "framing", ["faces": faces.count, "zoom": fit]) }
+                if let show = record { store.log(show, "framing", ["faces": found.faces, "zoom": fit]) }
             }
             guard !Task.isCancelled, phase == .framing else { return }
             phase = .running
@@ -323,7 +328,7 @@ final class Show: ObservableObject {
                 // The crowd is somewhere else in the picture now: old seats
                 // are wrong and the zoom may no longer fit.
                 nextPosition()
-                seats = Seats(first: Seats.next(after: show.photos))
+                director.reset(after: show.photos)
                 store.log(show, "new_place", ["position": position])
                 frame()
             } else {
@@ -364,7 +369,7 @@ final class Show: ObservableObject {
         Task {
             do {
                 let data = try await camera.shoot()
-                let shot = await Self.judge([data]).first ?? ScoredShot(faces: [])
+                let shot = await director.judge(data)
                 keep(data, shot: shot, laugh: 0, stars: nil, worths: shot.faces.map(\.worth))
             } catch {
                 note = "Photo: \(error.localizedDescription)"
@@ -428,32 +433,19 @@ final class Show: ObservableObject {
         }
         guard !photos.isEmpty, let show = record else { return }
         let light = camera.light
-        let shots = await Self.judge(photos)
+        let verdict = await director.choose(from: photos, zoom: zoomNow, have: record?.photos ?? show.photos,
+                                            keep: keepPerLaugh)
+        let shots = verdict.shots, chosen = verdict.picks
         let scores = shots.map(\.score)
-        // Who is who, by seat, so the show does not fill up with one table.
-        let zoom = zoomNow
-        let places = shots.map { seats.place($0.faces.map(\.box), zoom: zoom) }
-        let chosen = BurstPicker(keep: keepPerLaugh).pick(shots, seats: places,
-                                                          counts: Variety.counts(record?.photos ?? show.photos))
         for pick in chosen {
             keep(photos[pick.index], shot: shots[pick.index], laugh: number, stars: pick.stars, worths: pick.worths)
         }
         store.log(show, "burst", ["laugh": number, "shots": photos.count,
                                   "scores": scores.map { ($0 * 100).rounded() / 100 },
                                   "faces": shots.map(\.faces.count), "laughing": shots.map(\.laughing),
-                                  "kept": chosen.map(\.index), "stars": chosen.map(\.stars), "seats": seats.count,
+                                  "kept": chosen.map(\.index), "stars": chosen.map(\.stars), "seats": director.people,
                                   "iso": light.iso, "shutter": light.shutter,
                                   "zoom": zoomNow, "battery": battery, "position": position])
-    }
-
-    /// Scores photos off the main thread.
-    private static func judge(_ photos: [Data]) async -> [ScoredShot] {
-        await Task.detached(priority: .utility) {
-            photos.map { data -> ScoredShot in
-                guard let image = small(data, side: 1800) else { return ScoredShot(faces: []) }
-                return (try? FaceScorer.score(image)) ?? ScoredShot(faces: [])
-            }
-        }.value
     }
 
     /// Puts a photo on the show's shelf and drops the weakest if the show is
@@ -519,16 +511,5 @@ final class Show: ObservableObject {
                                        "turn": (shake.turn * 1000).rounded() / 1000,
                                        "push": (shake.push * 1000).rounded() / 1000])
         }
-    }
-
-    /// A smaller copy with the photo's rotation applied.
-    nonisolated static func small(_ photo: Data, side: Int) -> CGImage? {
-        guard let source = CGImageSourceCreateWithData(photo as CFData, nil) else { return nil }
-        let options: [CFString: Any] = [
-            kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: side,
-        ]
-        return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
     }
 }

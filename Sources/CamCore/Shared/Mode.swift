@@ -1,0 +1,62 @@
+import Foundation
+
+/// What the camera is pointed at. Every mode shares the show itself (start,
+/// pause, stop, the countdown, listening, motion, storage, looks, sharing)
+/// and brings its own way to frame the picture and to choose the photos.
+public enum Mode: String, Codable, CaseIterable, Sendable {
+    /// The audience: laughing faces, two or more together.
+    case crowd
+    /// The comedian on stage. Not built yet.
+    case comedian
+
+    public var title: String {
+        switch self {
+        case .crowd: return "Crowd"
+        case .comedian: return "Comedian"
+        }
+    }
+
+    /// One line under the app's name.
+    public var promise: String {
+        switch self {
+        case .crowd: return "Hears the laugh, takes the photo."
+        case .comedian: return "Follows the comedian, takes the moment."
+        }
+    }
+
+    /// Where the phone goes, said before Start.
+    public var hint: String {
+        switch self {
+        case .crowd: return "Stand the phone on its side, facing the crowd. Then Start."
+        case .comedian: return "Stand the phone facing the stage. Then Start."
+        }
+    }
+
+    /// Keyword on every photo of the mode.
+    public var subject: String {
+        switch self {
+        case .crowd: return "audience"
+        case .comedian: return "comedian"
+        }
+    }
+
+    /// How a photo's caption begins.
+    public var captionLead: String {
+        switch self {
+        case .crowd: return "Audience at IN YOUR FACE Comedy"
+        case .comedian: return "On stage at IN YOUR FACE Comedy"
+        }
+    }
+
+    /// Added to a show's folder name, so two modes at one show do not share
+    /// a folder. Crowd shows keep the plain name they always had.
+    public var folderTail: String { self == .crowd ? "" : "_\(rawValue)" }
+
+    /// A mode can be chosen once it has a director in the app.
+    public var built: Bool { self == .crowd }
+
+    public static var built: [Mode] { allCases.filter(\.built) }
+
+    /// The mode to run when `wanted` was asked for.
+    public static func ready(_ wanted: Mode) -> Mode { wanted.built ? wanted : .crowd }
+}

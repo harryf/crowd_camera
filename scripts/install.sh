@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds Crowd Camera and puts it on the iPhone that is plugged in.
+# Builds Comedy Cam and puts it on the iPhone that is plugged in.
 # With a free Apple ID the app stops opening after 7 days: run this again.
 #   scripts/install.sh            first iPhone found, team from Xcode
 #   TEAM=ABCDE12345 DEVICE=<id> scripts/install.sh
@@ -29,8 +29,8 @@ if [ -z "$DEVICE" ]; then
 fi
 
 echo "Team $TEAM, device $DEVICE"
-xcodebuild -project CrowdCamera.xcodeproj -scheme CrowdCamera -configuration Release \
+xcodebuild -project ComedyCam.xcodeproj -scheme ComedyCam -configuration Release \
   -destination "id=$DEVICE" -derivedDataPath build/dd -allowProvisioningUpdates \
   DEVELOPMENT_TEAM="$TEAM" build | tail -3
-xcrun devicectl device install app --device "$DEVICE" build/dd/Build/Products/Release-iphoneos/CrowdCamera.app
+xcrun devicectl device install app --device "$DEVICE" build/dd/Build/Products/Release-iphoneos/ComedyCam.app
 echo "Installed."

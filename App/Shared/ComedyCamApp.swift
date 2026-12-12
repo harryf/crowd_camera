@@ -31,7 +31,7 @@ enum Turning {
 }
 
 @main
-struct CrowdCameraApp: App {
+struct ComedyCamApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @StateObject private var store: ShowStore
     @StateObject private var show: Show

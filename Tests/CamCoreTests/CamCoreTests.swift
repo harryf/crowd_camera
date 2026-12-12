@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import CrowdCore
+@testable import CamCore
 
 private func feed(_ trigger: inout LaughTrigger, _ levels: [Double], step: Double = 0.25, from: Double = 0) -> [LaughTrigger.Event] {
     var events: [LaughTrigger.Event] = []

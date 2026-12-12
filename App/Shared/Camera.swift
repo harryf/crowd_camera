@@ -13,8 +13,8 @@ final class Camera: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputSampl
     let session = AVCaptureSession()
     private let output = AVCapturePhotoOutput()
     private let frames = AVCaptureVideoDataOutput()
-    private let queue = DispatchQueue(label: "crowdcamera.session")
-    private let frameQueue = DispatchQueue(label: "crowdcamera.frames")
+    private let queue = DispatchQueue(label: "comedycam.session")
+    private let frameQueue = DispatchQueue(label: "comedycam.frames")
     private var device: AVCaptureDevice?
     private var rotation: AVCaptureDevice.RotationCoordinator?
     private var waiting: [Int64: PhotoWaiter] = [:]

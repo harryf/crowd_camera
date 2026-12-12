@@ -1,6 +1,6 @@
-# Crowd Camera design system
+# Comedy Cam design system
 
-How the app looks and why. The code is `App/Design.swift`; screens take every colour, size and part from there and write none of their own.
+How the app looks and why. The code is `App/Shared/Design.swift`; screens take every colour, size and part from there and write none of their own.
 
 The look comes from the IN YOUR FACE Comedy website's design system (same logo colours, same poster feel) cut down for a tool. The website sells tickets. This app is set up in a dark room in ten seconds and then left alone, so it has fewer parts, bigger targets and no decoration.
 
@@ -114,7 +114,7 @@ The pictures in these screenshots are drawn by the app's tour, not taken at a sh
 
 ## App icon
 
-A cream camera on the dark background, with the round IN YOUR FACE logo as its lens, a yellow flash window and a red dot. It says what the app is (a camera) and whose it is in one picture, and uses only colours from the table above. `scripts/icon.sh <logo.png>` draws it with ImageMagick from a square picture of the logo and writes the 1024 px file into the asset catalog.
+The whole icon is the face of a camera: a soft black, brushed body, a ribbed flash top left, a viewfinder top right, and one large lens whose inside is the round IN YOUR FACE logo under a sheet of glass (darker toward the rim, a bright crescent top left). It says what the app is (a camera) and whose it is in one picture. The logo brings the colour; the body stays dark so it sits with the app's screens. `scripts/icon.sh <logo.png>` draws it with ImageMagick from a square picture of the logo and writes the 1024 px file into the asset catalog.
 
 ![App icon](docs/design/icon.png)
 

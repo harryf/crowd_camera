@@ -8,7 +8,7 @@ final class Listener: NSObject, SNResultsObserving, @unchecked Sendable {
     private let engine = AVAudioEngine()
     private var analyzer: SNAudioStreamAnalyzer?
     private var file: AVAudioFile?
-    private let queue = DispatchQueue(label: "crowdcamera.listen")
+    private let queue = DispatchQueue(label: "comedycam.listen")
     private var onSound: ((RoomSound) -> Void)?
     private var onFailure: ((String) -> Void)?
 

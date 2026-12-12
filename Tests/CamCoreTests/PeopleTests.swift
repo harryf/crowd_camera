@@ -1,7 +1,7 @@
 import CoreGraphics
 import Foundation
 import Testing
-@testable import CrowdCore
+@testable import CamCore
 
 private func sound(_ t: Double, laugh: Double = 0, cheer: Double = 0, speech: Double = 0, music: Double = 0) -> RoomSound {
     RoomSound(time: t, laugh: laugh, cheer: cheer, speech: speech, music: music)

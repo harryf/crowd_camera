@@ -1,12 +1,12 @@
 ---
 phase: climbing
-progress: 53/91
-task: iPhone app photographing the laughing audience at shows
+progress: 58/97
+task: iPhone app photographing comedy shows: the laughing audience (built), the comedian (next)
 slug: crowd-camera
 project: crowd-camera
 started: 2026-12-11T11:45:00+01:00
-updated: 2026-12-11T18:50:00+01:00
-iteration: 7
+updated: 2026-12-12T11:45:00+01:00
+iteration: 8
 ---
 
 ## Problem
@@ -15,7 +15,7 @@ The ads that work are a real laughing face from the room with the crowd behind i
 
 ## Vision
 
-Harry stands the phone by the stage, taps Start show and forgets it. After the show the album "Crowd Camera" holds a few dozen sharp photos of people mid-laugh, and some are good enough for the website's moments and the next ad set.
+Harry stands the phone by the stage, taps Start show and forgets it. After the show the album "Comedy Cam" holds a few dozen sharp photos of people mid-laugh, and some are good enough for the website's moments and the next ad set.
 
 ## Out of Scope
 
@@ -72,7 +72,7 @@ Round 6 (11 Dec, evening), Harry: "If a show folder is created but contains no i
 - [ ] C27: Pause stops camera and microphone; Resume brings both back and frames again (after: C24).
 - [ ] C28: The first Start asks for the location and the show gets a place (after: C24).
 - [ ] C29: Stop opens the review with the photos, and a look change shows on the grid (after: C24).
-- [ ] C30: Save to Photos makes the folder "Crowd Camera" with an album per show; photos there show date and place (after: C29).
+- [ ] C30: Save to Photos makes the folder "Comedy Cam" with an album per show; photos there show date and place (after: C29).
 - [ ] C31: Saving a show again replaces the earlier copies after one confirmation (after: C30).
 - [ ] C32: AirDrop all sends every finished photo to the MacBook (after: C29).
 - [ ] C33: A photo's own look overrides the show's (after: C29).
@@ -82,11 +82,11 @@ Round 6 (11 Dec, evening), Harry: "If a show folder is created but contains no i
 - [x] C36: `CLAUDE.md` tells a new session the layout, commands, rules and state.
 - [x] C37: The repo is public at github.com/harryf/crowd_camera with main pushed.
 - [x] C38: https://harryf.github.io/crowd_camera/ explains the app and each algorithm, names the iOS frameworks, says what to tune, and every code link resolves.
-- [x] C39: The lab replays the listener (automatic line, music gate) over Harry's phone recordings since October 2025 and reports laughs per recording. Probe: `crowdlab replay lab-out/corpus/*.csv`.
+- [x] C39: The lab replays the listener (automatic line, music gate) over Harry's phone recordings since October 2025 and reports laughs per recording. Probe: `camlab replay lab-out/corpus/*.csv`.
 - [x] C40: No laugh starts during walk-on or break music, nor after it until somebody talks. Probe: replay over the recordings, test `realWalkOnMusicIsHeldBackAndTheSetIsNot`.
 - [x] C41: The music gate costs under 1% of the laughs outside music. Probe: replay, held back after the first two minutes.
 - [x] C42: Glass clinks and door slams set the camera off no more often than chance. Probe: label counts over the recordings.
-- [x] C43: The photo score prefers two or more people laughing together with the room behind them over one face alone. Probe: tests `GroupScoreTests`; `crowdlab faces` on ad pictures.
+- [x] C43: The photo score prefers two or more people laughing together with the room behind them over one face alone. Probe: tests `GroupScoreTests`; `camlab faces` on ad pictures.
 - [x] C44: Faces in the same spot get the same seat number across photos and across a change of zoom; neighbours do not. Probe: tests `SeatsTests`.
 - [x] C45: Each further photo starring the same seats counts for less when picking from a burst and when weeding to the limit. Probe: tests `VarietyTests`.
 - [x] C46: Version 0.3.0 compiles for the iPhone with no warnings from our code. Probe: xcodebuild.
@@ -125,12 +125,18 @@ Round 6 (11 Dec, evening), Harry: "If a show folder is created but contains no i
 - [x] C78: A photo turned 5 degrees comes back level with no empty corners, and face boxes follow. Probe: lab export read by eye; `LevelTests`.
 - [x] C79: Version 0.5.0 compiles with no warnings from our code and is on the phone; old show files still read. Probe: xcodebuild; install; `PositionTests`.
 - [x] C80: On the show screen the three buttons and the top bar sit in the same place in every state, the count included. Probe: `scripts/tour.sh`, pictures of idle, count, listening, laugh, moved, paused and note read side by side.
-- [x] C81: The app has a design system in the repo (`App/Design.swift`, `DESIGN.md`) and no screen writes its own colour. Probe: rg for colour literals in `App/` outside `Design.swift`.
+- [x] C81: The app has a design system in the repo (`App/Shared/Design.swift`, `DESIGN.md`) and no screen writes its own colour. Probe: rg for colour literals in `App/` outside `Design.swift`.
 - [x] C82: Shows, one show and one photo read well upright and on their side with made-up shows: nothing cut off, photos on the first screen. Probe: `scripts/tour.sh` pictures read.
 - [ ] C83: Select in a show lets Harry share or delete several photos, and delete asks first. Probe: Harry's hands.
 - [ ] C84: In one photo a swipe goes to the next, delete moves on to the neighbour, and the look sheet opens and changes the photo. Probe: Harry's hands.
 - [ ] C85: The new show screen reads well over the live camera picture in a dark room. Probe: Harry's eyes at a show or in a dim room.
 - [ ] C86: The review that opens after Stop has Done and closes. Probe: Harry's hands.
+- [x] C87: The app is called Comedy Cam on the phone, on its screens, in its labels on photos and in the repo's code and docs. Probe: devicectl app list, tour picture of the idle screen, rg for the old names.
+- [x] C88: The code is cut into what every mode uses and what crowd mode brings, and the show engine holds no crowd logic. Probe: folder list; rg for Seats, FaceScorer, Framing, BurstPicker in `App/Shared/Show.swift`.
+- [x] C89: A show says which mode shot it, old shows read as crowd shows, and photo keyword and caption follow the mode. Probe: `ModeTests`.
+- [x] C90: Crowd mode does what it did in 0.6.0. Probe: the 83 earlier tests, the self-test on the phone, tour pictures.
+- [ ] C91: Harry likes the new icon (camera face, flash, viewfinder, logo as lens under glass) on his home screen. Probe: Harry's eyes.
+- [x] A6: A mode that is not built can be neither chosen nor started. Probe: `Mode.ready` test; rg for a mode picker in `App/`.
 - [x] A4: Anti: the app only reads the calendar. It never writes, changes or deletes an event. Probe: rg for writes on the event store.
 - [x] A5: Anti: a folder that holds photos is never deleted without Harry confirming. Probe: read of every `store.delete` call.
 
@@ -145,10 +151,10 @@ Round 6 (11 Dec, evening), Harry: "If a show folder is created but contains no i
 | isc | type | check | threshold | tool |
 |---|---|---|---|---|
 | C1 | bash | swift script lists classifier labels | laughter present | bash |
-| C2 | bash | `crowdlab listen` on the 28 Nov set against `phone_heckle/timing.md` | laughs inside 13:15 to 14:22, none 12:53 to 13:08 | bash |
+| C2 | bash | `camlab listen` on the 28 Nov set against `phone_heckle/timing.md` | laughs inside 13:15 to 14:22, none 12:53 to 13:08 | bash |
 | C3, C5, C6 | bash | `scripts/test.sh` | 18 pass | bash |
-| C4 | screenshot | `crowdlab faces --detail` beside the photo | top worth is the laughing face | Read |
-| C7 | bash | `xcodebuild ... -sdk iphoneos` | BUILD SUCCEEDED, no warnings in App or CrowdCore | bash |
+| C4 | screenshot | `camlab faces --detail` beside the photo | top worth is the laughing face | Read |
+| C7 | bash | `xcodebuild ... -sdk iphoneos` | BUILD SUCCEEDED, no warnings in App or CamCore | bash |
 | C8 | bash | `plutil -p` on the built Info.plist | four usage keys | bash |
 | A1 | rg | `flashMode`, `AudioServices`, `AVAudioPlayer` | flash off only, no players | rg |
 | C9 to C15 | manual | Harry's phone | as claimed | manual |
@@ -181,11 +187,13 @@ Round 6 (11 Dec, evening), Harry: "If a show folder is created but contains no i
 - 11 Dec, countdown: Harry asked for a wait after Start (default 10 s, 0 to 60) and then the same after Pause, with the settings learned again because the phone may have been moved. One setting serves both. Stop during a Resume count goes back to paused, not to the end of the show, so one meaning holds: Stop calls the count off. After a pause the level keeps its line as the starting point and learns for two minutes again; a full reset to the default line would throw away what the first half taught. No camera picture during the count: the phone is being carried.
 - 11 Dec, look and feel (Harry: review the UI, improve it, nothing too major; the count pushes the buttons down; the gallery must be friendly; put the design system in the repo). Kept: three buttons, what each screen does, system form for settings. System font in heavy condensed capitals stands in for the website's Anton, so no font file is downloaded or bundled. No haptics, because a buzz would read as a move. Sharing a few chosen photos does not mark the show as shared. Deleting one photo in the pager stays without a question (as before); deleting several asks. Screens are checked by a tour that draws made-up crowds, so no audience photo enters the repo. No simulator: none is installed and the download is large.
 - 11 Dec, motion (Harry asked whether motion and compass could help; he said go on motion, no compass). The compass is left out: magnets in speakers and metal stands, and the gyroscope already gives the turn. A turn is measured across one movement (facing just before the first rough reading against facing once it stands), so gyroscope drift over a long show cannot fake a move. All lines are guesses until a show's log is read: rough 0.25 rad/s or 0.12 g (blur of about a dozen pixels at 1/60 s), quiet 0.06 and 0.04, calm 2 s, new place at 3 degrees or a carry of 5 s with a 0.5 rad/s swing. Thumping without turning never makes a new place. A moved phone keeps its audio level (the level follows the room by itself); a pause still learns it again. If the sensors fall silent while the phone counts as moving, photos start again after 3 s. Straightening is tied to the look's crop switch and to tilts of 0.3 to 8 degrees; no own switch, because a new field in `Look` would break saved shows. No second look by Max: nothing public beyond docs and no new delete.
+- 12 Dec 2026: the app becomes Comedy Cam with two modes (Harry). The bundle id stays `ch.inyourfacecomedy.crowdcamera` so the app on the phone keeps its shows and settings, and free signing does not spend a new app id. The repo and folder keep the old name until Harry says otherwise: a repo rename moves the public page's address. Older entries below now say Comedy Cam, CamCore and camlab where they said Crowd Camera, CrowdCore and crowdlab on the day.
+- 12 Dec 2026: the seam between show and mode is one protocol with three questions (frame, judge, choose). The laugh trigger stays shared because the plan has comedian mode shoot on laughs too. Nothing more is abstracted until Harry's ideas for comedian mode are in. No mode picker is shown while only one mode is built.
 
 ## Verification
 
 - C1: swift script, 303 labels incl. laughter, giggling, belly_laugh, applause, cheering.
-- C2: `crowdlab listen` on the 41 min set: 79 laughs; 13:17, 13:24, 13:36, 13:44, 13:54, 14:00, 14:06 and 16:57, 17:07, 17:19 match timing.md; test `findsTheHeckleLaughsInTheRealRecording`.
+- C2: `camlab listen` on the 41 min set: 79 laughs; 13:17, 13:24, 13:36, 13:44, 13:54, 14:00, 14:06 and 16:57, 17:07, 17:19 match timing.md; test `findsTheHeckleLaughsInTheRealRecording`.
 - C3, C5, C6: `scripts/test.sh`, 18 tests in 4 suites passed.
 - C4: IMG_4472 (two men laughing, worth 0.316 and 0.174) and IMG_1764 (foreground man laughing, worth 0.361, top) read by eye.
 - C7, C8: xcodebuild Debug iphoneos BUILD SUCCEEDED, one warning (Apple's metadata tool); plutil shows the keys.
@@ -194,34 +202,40 @@ Round 6 (11 Dec, evening), Harry: "If a show folder is created but contains no i
 - C10, C11: Harry on the phone, 11 Dec 12:50: "I tried it, it works".
 - C17: icon-1024.png seen; built app holds AppIcon60x60@2x.png.
 - C18, C20, C21: `scripts/test.sh`, 34 tests in 8 suites passed.
-- C19: `crowdlab auto lab-out/set-1128.csv --scale 0.6`.
+- C19: `camlab auto lab-out/set-1128.csv --scale 0.6`.
 - C22: lab-out/sheet2.jpg read (1764, 5295, 4468, 5275 before and after).
 - C23: mdls on an export: kMDItemKeywords, kMDItemDescription, kMDItemLatitude.
-- C24: xcodebuild BUILD SUCCEEDED; devicectl lists Crowd Camera 0.2.0 (2).
+- C24: xcodebuild BUILD SUCCEEDED; devicectl lists Comedy Cam 0.2.0 (2).
 - A2: rg deleteAssets: one call, in PhotoAlbum.remove, which iOS confirms.
 - C36 to C38: `gh repo view`: PUBLIC, main; live page read in Chrome at 1280 px and in 390 px frames, no sideways scroll, no console errors; 25 code links return 200.
 
-- C39 to C42: `crowdlab replay lab-out/corpus/*.csv --quiet`: 133 files, 1969 min, 4933 laughs, 4899 with the gate, 34 held back, 2 after the first two minutes; label counts by a scratch script.
-- C43 to C45, A3: `scripts/test.sh`, 56 tests in 12 suites passed; `crowdlab faces` on nine ad pictures: two of the dearest (C25, W12) score lowest at 0.23 and 0.24, the rest 0.46 to 1.10; the dearest of all (C19, two big laughing faces alone) still scores 0.61; `rg -i 'recogni|faceprint|featureprint' Sources App` finds only the comment that says there is none.
+- C39 to C42: `camlab replay lab-out/corpus/*.csv --quiet`: 133 files, 1969 min, 4933 laughs, 4899 with the gate, 34 held back, 2 after the first two minutes; label counts by a scratch script.
+- C43 to C45, A3: `scripts/test.sh`, 56 tests in 12 suites passed; `camlab faces` on nine ad pictures: two of the dearest (C25, W12) score lowest at 0.23 and 0.24, the rest 0.46 to 1.10; the dearest of all (C19, two big laughing faces alone) still scores 0.61; `rg -i 'recogni|faceprint|featureprint' Sources App` finds only the comment that says there is none.
 - C46: xcodebuild Debug iphoneos BUILD SUCCEEDED, one warning (Apple's metadata tool).
-- C49: `scripts/install.sh` on 11 Dec 14:45; `devicectl device info apps` lists Crowd Camera 0.3.0 (3).
+- C49: `scripts/install.sh` on 11 Dec 14:45; `devicectl device info apps` lists Comedy Cam 0.3.0 (3).
 - C54: read of `Show.keep` (write, then save) and `ShowStore.reload`. Not tried by killing the app mid show.
 - C55: xcodebuild BUILD SUCCEEDED, one warning (Apple's metadata tool); `scripts/install.sh` 11 Dec 14:42 "Installed"; 56 tests pass.
 - C50: `scripts/selftest.sh` on 0.3.1, 11 Dec 14:52: Stop returned after 13 ms while finding the crowd; longest screen stall 4 ms before Stop, 208 ms in the 2 s after, 0 ms in the next 12 s. The self-test show left no folder (part of C53). The old version was never measured, so whether this was the hang Harry saw rests on his next try. Earlier: Phone logs of 11 Dec (shows 1357, 1434, 1434-2) show Stop finishing 2 to 12 s after Start, inside the crowd search; the hang itself was not reproduced because the phone was locked when the self-test was launched. The fix rests on code reading: the microphone was let go on the main thread, the crowd search waited on the camera queue from the main thread and lived on after Stop.
 - C57 to C59: `scripts/test.sh` 11 Dec 18:14, 67 tests in 13 suites passed; `ShowNameTests` (12 tests) covers the title cleaning, the 1 hour and 2 hour slack, two shows on one night, folder names, the plain fallback, old show.json files and seat numbers carrying on.
-- C64: xcodebuild BUILD SUCCEEDED, one warning (Apple's metadata tool); `plutil -p` on the built Info.plist shows NSCalendarsFullAccessUsageDescription and version 0.4.0; `scripts/install.sh` 11 Dec 18:16 "Installed"; devicectl lists Crowd Camera 0.4.0 (5).
+- C64: xcodebuild BUILD SUCCEEDED, one warning (Apple's metadata tool); `plutil -p` on the built Info.plist shows NSCalendarsFullAccessUsageDescription and version 0.4.0; `scripts/install.sh` 11 Dec 18:16 "Installed"; devicectl lists Comedy Cam 0.4.0 (5).
 - A4: `rg 'events\.(save|remove|commit)|EKEvent\(' App` finds nothing; `Diary` only calls calendars, predicateForEvents and events(matching:).
 - A5: `rg 'store\.delete' App` finds four calls: two behind confirmation dialogs (ReviewView), two guarded by `show.photos.isEmpty` (Show.start on a failed open, Show.stop).
 - C56: `scripts/selftest.sh` on 0.4.1, 11 Dec 18:30: a show started and stopped 4 s in (Stop in 8 ms, longest screen stall 164 ms); the folder list by devicectl afterwards shows only the two 0.1.0 leftovers, so the empty show left no folder. "However long it ran" rests on the code: `Show.stop` has no time rule.
 - C60 to C63: not seen on the phone. Logic for C60 is in `ShowNameTests`; the rest is Harry's to try.
 - C69, C70: `scripts/test.sh` 11 Dec, 69 tests in 14 suites passed; xcodebuild BUILD SUCCEEDED, one warning (Apple's metadata tool); `scripts/install.sh` "Installed"; devicectl lists 0.4.1 (6); `SelfTest` calls `start(wait: 0)`.
 - C65 to C68: code read only; the countdown screen and a pause with the phone moved are Harry's to try.
-- C76, C78, C79: `scripts/test.sh` 11 Dec 18:45, 83 tests in 17 suites passed (`MotionTests` 8, `LevelTests` 4, `PositionTests` 2); `crowdlab look --tilt 5` on IMG_4472 turned 5 degrees counter-clockwise by sips: the export is level, no black corners, read by eye; xcodebuild BUILD SUCCEEDED, one warning (Apple's metadata tool); `scripts/install.sh` "Installed".
+- C76, C78, C79: `scripts/test.sh` 11 Dec 18:45, 83 tests in 17 suites passed (`MotionTests` 8, `LevelTests` 4, `PositionTests` 2); `camlab look --tilt 5` on IMG_4472 turned 5 degrees counter-clockwise by sips: the export is level, no black corners, read by eye; xcodebuild BUILD SUCCEEDED, one warning (Apple's metadata tool); `scripts/install.sh` "Installed".
 - C77: `scripts/selftest.sh` on 0.5.0, 11 Dec 18:42: "motion: 80 readings, still for 4.0 s, tilt unknown" (the phone lay flat), Stop in 7 ms, longest stall 164 ms. No usage text for motion is in the Info.plist and the readings came.
 - C71 to C75: not seen. The sign of the tilt on the phone rests on reasoning about Core Motion's axes; the lab only proves the turn back once the tilt is right.
 - C80, C82: `scripts/tour.sh` on the phone, 11 Dec about 19:30, before (0.5.0 screens, `lab-out/tour-before`) and after (`lab-out/tour-after`), 19 pictures each, read as contact sheets. Before: at the count the top bar was off the top and the buttons off the bottom of the 812 by 375 screen. After: buttons and top bar at the same height in all eleven show screen states; show cards, one show (upright and two columns sideways) and one photo with nothing cut off but the look's summary on the narrow sideways column.
 - C81: rg for `Color(red`, `.yellow`, `.red`, `.white` and hex in `App/` outside `Design.swift`, see the run of 11 Dec; black stays as `Color.black` on the show screen on purpose.
 - C83 to C86: not seen; the tour cannot tap.
+- C87: `scripts/install.sh` 12 Dec 11:40 "Installed"; devicectl lists "Comedy Cam ch.inyourfacecomedy.crowdcamera 0.7.0 9"; tour picture `01-idle.png` reads COMEDY CAM; rg for the old names in App, Sources, Tests, scripts and docs finds only the bundle id and the repo address.
+- C88: `App/Shared`, `App/Crowd`, `Sources/CamCore/Shared`, `Sources/CamCore/Crowd`; rg for Seats, FaceScorer, Framing, BurstPicker in `App/Shared/Show.swift` finds nothing.
+- C89, A6 (first half): `scripts/test.sh` 12 Dec, 87 tests in 18 suites passed, `ModeTests` 4.
+- C90: the 83 earlier tests pass unchanged but for names; `scripts/selftest.sh` on 0.7.0: Stop in 9 ms, longest stall 180 ms, motion readings came; `scripts/tour.sh` 19 pictures, idle read. xcodebuild BUILD SUCCEEDED with no warning from our code.
+- A6 (second half): no screen offers a mode; `Show.start` runs `Mode.ready(mode)`.
+- C91: preview read by eye at 1024 and 180 px (`lab-out/icon-preview.png`); not seen on the home screen.
 
 ## Remaining Work
 
