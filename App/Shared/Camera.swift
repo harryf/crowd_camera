@@ -158,6 +158,23 @@ final class Camera: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputSampl
         }
     }
 
+    /// The largest photo the camera gives that is no wider than `most`
+    /// pixels. Photos stay as they were when the camera has nothing between.
+    /// `then` hears the widths on offer and the one now in use, for the log.
+    func setPhotoWidth(_ most: Int32, then: @escaping @Sendable (_ offered: [Int], _ used: Int) -> Void) {
+        queue.async {
+            guard let device = self.device else { return }
+            let sizes = device.activeFormat.supportedMaxPhotoDimensions.sorted { $0.width < $1.width }
+            if let size = sizes.last(where: { $0.width <= most }) ?? sizes.first,
+               size.width != self.output.maxPhotoDimensions.width {
+                self.session.beginConfiguration()
+                self.output.maxPhotoDimensions = size
+                self.session.commitConfiguration()
+            }
+            then(sizes.map { Int($0.width) }, Int(self.output.maxPhotoDimensions.width))
+        }
+    }
+
     /// Hands every `n`th frame of the live picture to `look`, on the
     /// camera's frame thread, until `unwatch`.
     func watch(every n: Int, _ look: @escaping @Sendable (CVPixelBuffer, CGImagePropertyOrientation) -> Void) {

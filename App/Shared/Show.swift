@@ -308,6 +308,12 @@ final class Show: ObservableObject {
             zoomNow = zoom > 0 ? zoom : 1
             director.zoom = zoomNow
             camera.setShutter(director.shutter)
+            camera.setPhotoWidth(director.photoWidth) { [weak self] offered, used in
+                Task { @MainActor in
+                    guard let self, let show = self.record else { return }
+                    self.store.log(show, "photo_size", ["offered": offered, "used": used])
+                }
+            }
             director.watch(with: camera) { [weak self] sight in self?.saw(sight) }
             try await listener.start(record: recordSound ? store.soundFile(show) : nil,
                                onSound: { [weak self] sound in Task { @MainActor in self?.heard(sound) } },
@@ -409,6 +415,7 @@ final class Show: ObservableObject {
         zoomNow = zoom > 0 ? zoom : 1
         director.zoom = zoomNow
         camera.setShutter(director.shutter)
+        camera.setPhotoWidth(director.photoWidth) { _, _ in }
         aiming = true
         UIApplication.shared.isIdleTimerDisabled = true
         director.watch(with: camera) { [weak self] sight in self?.saw(sight) }
@@ -492,7 +499,8 @@ final class Show: ObservableObject {
             if let show = record { store.log(show, "passed", ["cue": cue.rawValue, "why": why]) }
             return
         }
-        burst = Task { await self.shootBurst(number: 0, cue: cue) }
+        let seen = Date()
+        burst = Task { await self.shootBurst(number: 0, cue: cue, seen: seen) }
     }
 
     /// One line for the self-test: does the mode see the stage?
@@ -644,16 +652,19 @@ final class Show: ObservableObject {
         return format
     }()
 
-    /// `cue`: a laugh is shot for as long as it lasts; an act-out gets
-    /// three photos and a photo in between two.
-    private func shootBurst(number: Int, cue: Cue) async {
+    /// `cue`: a laugh is shot for as long as it lasts; an act-out or a
+    /// face gets three photos and a photo in between two. `seen`: when
+    /// the cue was noticed, so the log can say how long the camera took.
+    private func shootBurst(number: Int, cue: Cue, seen: Date = Date()) async {
         defer { burst = nil }
         var photos: [Data] = []
-        let wanted: Int? = cue == .laugh ? nil : (cue == .gesture ? 3 : 2)
+        var took: [Int] = []
+        let wanted: Int? = cue == .laugh ? nil : (cue == .gesture || cue == .face ? 3 : 2)
         while phase == .running, !moving, photos.count < most,
               wanted.map({ photos.count < $0 }) ?? (laughing || photos.count < fewest) {
             do {
                 photos.append(try await camera.shoot())
+                took.append(Int(Date().timeIntervalSince(seen) * 1000))
             } catch {
                 if let show = record { store.log(show, "shot_failed", ["error": "\(error)"]) }
                 break
@@ -674,7 +685,7 @@ final class Show: ObservableObject {
         }
         var line: [String: Any] = ["laugh": number, "shots": photos.count, "ids": ids.compactMap { $0 },
                                    "kept_scores": verdict.keptScores, "frames": stills == nil ? "" : name,
-                                   "cue": cue.rawValue,
+                                   "cue": cue.rawValue, "took_ms": took,
                                    "scores": verdict.scores.map { ($0 * 100).rounded() / 100 },
                                    "kept": verdict.picks.map(\.index), "seats": director.people,
                                    "iso": light.iso, "shutter": light.shutter,

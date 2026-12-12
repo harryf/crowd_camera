@@ -21,6 +21,8 @@ protocol Director: AnyObject {
     var stage: Stage { get set }
     /// The slowest shutter allowed, as a part of a second (60 is 1/60 s).
     var shutter: Int32 { get }
+    /// The widest photo wanted, in pixels along the long side.
+    var photoWidth: Int32 { get }
     /// The lines this mode decides by, for the first note of a show's log.
     var lines: [String: Any] { get }
     /// What was learned about the picture no longer holds: a new show, the

@@ -33,6 +33,8 @@ final class CrowdDirector: Director {
         return keeper(0, shot, stars: nil, worths: shot.faces.map(\.worth))
     }
 
+    let photoWidth: Int32 = 4032
+
     func choose(from photos: [Data], have: [PhotoRecord], keep: Int, cue: Cue) async -> Verdict {
         let shots = await Self.score(photos)
         // Who is who, by seat.

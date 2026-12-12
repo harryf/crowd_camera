@@ -148,12 +148,99 @@ import Testing
         #expect(run(Self.red, 3, &acts) == nil)      // not looked at long enough
         #expect(run(Self.red, 6, &acts) == 1)        // the host
         #expect(run(Self.blue, 3, &acts) == 1)       // a hand over: still mixed
-        #expect(run(Self.blue, 9, &acts) == 2)       // first act
+        #expect(run(Self.blue, 15, &acts) == 2)      // first act, once the doubt has lasted
         #expect(run(nil, 6, &acts) == 2)             // a step out of the light
         #expect(run(nil, 30, &acts) == nil)          // stage empty
         #expect(run(Self.red, 9, &acts) == 1)        // the host again
-        #expect(run(Self.black, 12, &acts) == 3)
+        #expect(run(Self.black, 18, &acts) == 3)
         #expect(acts.count == 3)
+    }
+
+    @Test func armsAcrossTheChestDoNotMakeANewPerson() {
+        var acts = Acts()
+        var t = 0.0
+        func run(_ wear: Wear, _ looks: Int) -> Int? {
+            var who: Int?
+            for _ in 0..<looks { who = acts.feed(time: t, wear: wear); t += 0.33 }
+            return who
+        }
+        #expect(run(Self.red, 9) == 1)
+        #expect(run(Self.black, 8) == 1)     // under three seconds of doubt
+        #expect(run(Self.red, 9) == 1)
+        #expect(acts.count == 1)
+    }
+
+    @Test func aZoomDoesNotChangeWhoIsOnStage() {
+        var acts = Acts()
+        var t = 0.0
+        func run(_ wear: Wear, _ looks: Int) -> Int? {
+            var who: Int?
+            for _ in 0..<looks { who = acts.feed(time: t, wear: wear); t += 0.33 }
+            return who
+        }
+        #expect(run(Self.red, 9) == 1)
+        acts.rebase()
+        // The same clothes read differently from nearer: still the same person.
+        #expect(run(Self.blue, 30) == 1)
+        #expect(acts.count == 1)
+        #expect(acts.likeness > 0.9)
+    }
+
+    @Test func somebodyFillingThePictureIsWalkingUpToThePhone() {
+        #expect(!Stage.tooNear(CGRect(x: 0.3, y: 0.2, width: 0.3, height: 0.62)))
+        #expect(Stage.tooNear(CGRect(x: 0.1, y: 0.03, width: 0.8, height: 0.95)))
+        #expect(Stage.tooNear(CGRect(x: 0.1, y: 0, width: 0.8, height: 1)))
+    }
+}
+
+@Suite struct MienTests {
+    static let calm = Mien(open: 0.08, wide: 0.36, brow: 0.085, eye: 0.3)
+
+    @Test func aFaceAtRestIsNotLively() {
+        #expect(Self.calm.lively(against: Self.calm) == 0)
+        #expect(Self.calm.lively() == 0)
+    }
+
+    @Test func aMouthWideOpenAGrinOrRaisedBrowsAreLively() {
+        let shout = Mien(open: 0.5, wide: 0.36, brow: 0.085, eye: 0.3)
+        let grin = Mien(open: 0.1, wide: 0.5, brow: 0.085, eye: 0.3)
+        let brows = Mien(open: 0.08, wide: 0.36, brow: 0.14, eye: 0.3)
+        let frown = Mien(open: 0.08, wide: 0.36, brow: 0.045, eye: 0.3)
+        for face in [shout, grin, brows, frown] { #expect(face.lively(against: Self.calm) > 0.6) }
+        // Talking opens the mouth a little: not an expression.
+        #expect(Mien(open: 0.2, wide: 0.36, brow: 0.085, eye: 0.3).lively(against: Self.calm) < 0.2)
+    }
+
+    @Test func browsCountHalfUntilThePersonsOwnRestIsKnown() {
+        let brows = Mien(open: 0.06, wide: 0.36, brow: 0.14, eye: 0.3)
+        #expect(brows.lively() <= 0.5)
+        #expect(brows.lively(against: .rest) > 0.9)
+    }
+
+    @Test func theRestIsTheMiddleOfWhatWasSeen() {
+        var neutral = Neutral(memory: 30, fewest: 10)
+        for _ in 0..<9 { neutral.feed(Self.calm) }
+        #expect(neutral.rest == nil)
+        for _ in 0..<6 { neutral.feed(Mien(open: 0.5, wide: 0.5, brow: 0.14, eye: 0.5)) }
+        #expect(neutral.rest?.open == 0.08)
+        neutral.forget()
+        #expect(neutral.rest == nil)
+    }
+
+    @Test func oneExpressionIsOneCueAndOneOddLookIsNone() {
+        var cue = FaceCue()
+        let looks: [(Double, Double, Bool)] = [
+            (0, 0.9, false),     // one look could be noise
+            (0.3, 0.1, false), (0.6, 0.8, false), (0.9, 0.8, true),
+            (1.2, 0.9, false),   // the same expression
+            (3, 0.1, false), (3.3, 0.9, false),
+            (3.6, 0.9, false),   // too soon after the last
+            (8, 0.1, false), (8.3, 0.9, false), (8.6, 0.9, true),
+        ]
+        for (time, lively, wanted) in looks {
+            let fired = cue.feed(time: time, lively: lively)
+            #expect(fired == wanted, "at \(time)")
+        }
     }
 }
 
@@ -193,6 +280,14 @@ import Testing
         #expect(Self.shot(energy: 0.9).wideScore > Self.shot(energy: 0.1).wideScore * 1.5)
         let cutOff = Self.shot(energy: 0.9, body: CGRect(x: 0.3, y: 0.3, width: 0.3, height: 0.7))
         #expect(cutOff.wideScore < Self.shot(energy: 0.9).wideScore)
+    }
+
+    @Test func aFaceDoingSomethingBeatsAFaceThatOnlyTalks() {
+        var pulled = Self.shot()
+        pulled.lively = 0.9
+        #expect(pulled.closeScore > Self.shot().closeScore * 2)
+        // The talking face is still a picture.
+        #expect(Self.shot().closeScore > 0.08)
     }
 
     @Test func aFaceTooSmallMakesAPoorClosePicture() {

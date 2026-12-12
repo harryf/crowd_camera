@@ -12,7 +12,11 @@ final class ComedianDirector: Director {
     let mode = Mode.comedian
     /// Hands move fast in an act-out.
     let shutter: Int32 = 120
-    var zoom = 1.0 { didSet { aim.set(stage, zoom); sizes = []; zoomed = now } }
+    var zoom = 1.0 { didSet { aim.set(stage, zoom); sizes = []; zoomed = now; acts.rebase() } }
+    /// The close cut is cut out of the photo, so the photo is taken as
+    /// large as the camera gives without slowing a burst: 24 megapixels
+    /// where there are, never the 48 that take a second each.
+    let photoWidth: Int32 = 6000
     var stage = Stage.middle { didSet { aim.set(stage, zoom) } }
     private(set) var ready = false
 
@@ -22,6 +26,10 @@ final class ComedianDirector: Director {
     /// When the zoom last moved. Clothing is not read while the picture settles.
     private var zoomed = -100.0
     private var gesture = GestureCue()
+    private var faceCue = FaceCue()
+    /// The current performer's face at rest, learned from the looks.
+    private var neutral = Neutral()
+    private var neutralOf: Int?
     private let aim = Aim()
     private var tell: (@MainActor (Sight) -> Void)?
     private weak var camera: Camera?
@@ -40,7 +48,9 @@ final class ComedianDirector: Director {
     var lines: [String: Any] {
         ["floor": floor, "keep_each": each, "steady_every": steadyEvery, "gesture_on": gesture.on, "gesture_off": gesture.off,
          "gesture_rest": gesture.rest, "acts_same": acts.same, "acts_other": acts.other, "acts_gap": acts.gap,
-         "acts_window": acts.window, "looks_per_second": 3, "zoom_pause": 1.5, "stage_x": stage.x, "stage_y": stage.y,
+         "acts_window": acts.window, "acts_patience": acts.patience, "face_on": faceCue.on, "face_off": faceCue.off,
+         "face_rest": faceCue.rest, "face_memory": neutral.memory, "face_fewest": neutral.fewest, "photo_width": Int(photoWidth),
+         "looks_per_second": 3, "zoom_pause": 1.5, "stage_x": stage.x, "stage_y": stage.y,
          "stage_marked": stage.marked]
     }
 
@@ -56,6 +66,8 @@ final class ComedianDirector: Director {
         // from an earlier Start counts on from its last performer.
         if acts.count == 0 { billing = Billing(before: photos.compactMap(\.who).max() ?? 0) }
         gesture = GestureCue()
+        faceCue = FaceCue()
+        neutral.forget()
         sizes = []
     }
 
@@ -82,9 +94,26 @@ final class ComedianDirector: Director {
         guard let tell else { return }
         let time = now
         var sight = Sight()
+        var lively = 0.0
+        // Somebody who more than fills the picture is walking up to the
+        // phone: not the act, and no reason for a photo.
+        let near = glimpse.body.map(Stage.tooNear) ?? false
         if let body = glimpse.body {
-            lastSeen = time
-            if let wear = glimpse.wear, time - zoomed >= 1.5 { acts.feed(time: time, wear: wear) }
+            if near {
+                acts.feed(time: time, wear: nil)
+            } else {
+                lastSeen = time
+                if let wear = glimpse.wear, time - zoomed >= 1.5 { acts.feed(time: time, wear: wear) }
+            }
+            if acts.current != neutralOf {
+                neutralOf = acts.current
+                neutral.forget()
+            }
+            // A face turned away measures wrong, so it neither teaches nor cues.
+            if !near, let mien = glimpse.mien, glimpse.turned < 0.5 {
+                if let rest = neutral.rest { lively = mien.lively(against: rest) }
+                neutral.feed(mien)
+            }
             sizes.append(Double(body.height))
             if sizes.count > 12 { sizes.removeFirst(sizes.count - 12) }
             follow(body, time: time)
@@ -93,8 +122,13 @@ final class ComedianDirector: Director {
             acts.feed(time: time, wear: nil)
         }
         ready = time - lastSeen < 1.5
-        if glimpse.body != nil, gesture.feed(time: time, energy: glimpse.energy) {
+        // Both are fed on every look, so neither misses its own rest.
+        let acted = glimpse.body != nil && !near && gesture.feed(time: time, energy: glimpse.energy)
+        let pulled = glimpse.body != nil && !near && faceCue.feed(time: time, lively: lively)
+        if acted {
             sight.cue = .gesture
+        } else if pulled {
+            sight.cue = .face
         } else if ready, steadyEvery > 0, time - lastShot >= steadyEvery {
             sight.cue = .steady
         }
@@ -108,7 +142,8 @@ final class ComedianDirector: Director {
             }
         }
         sight.word = ready ? (who.map { "Comedian \($0)" } ?? "On stage") : "Stage empty"
-        sight.study = ["energy": (glimpse.energy * 100).rounded() / 100, "like": (acts.likeness * 100).rounded() / 100,
+        sight.study = ["energy": (glimpse.energy * 100).rounded() / 100, "face": (lively * 100).rounded() / 100,
+                       "near": near ? 1 : 0, "like": (acts.likeness * 100).rounded() / 100,
                        "act": Double(acts.current ?? 0), "acts": Double(acts.count)]
         tell(sight)
     }
@@ -159,6 +194,8 @@ final class ComedianDirector: Director {
                              "act": acts.current ?? 0, "acts": acts.count,
                              "close": shots.map { two($0.closeScore) }, "wide": shots.map { two($0.wideScore) },
                              "energy": shots.map { two($0.energy) }, "face": shots.map { two($0.faceQuality) },
+                             "lively": shots.map { two($0.lively) }, "own_rest": neutral.rest != nil,
+                             "photo": [shots.first?.width ?? 0, shots.first?.height ?? 0],
                              "close_px": shots.map { Int($0.closePixels) }, "cuts": picks.map { $0.cut?.rawValue ?? "" }])
     }
 
@@ -180,13 +217,14 @@ final class ComedianDirector: Director {
 
     /// Measures photos off the main thread.
     private func score(_ photos: [Data]) async -> [StageShot] {
-        let stage = self.stage, zoom = self.zoom
+        let stage = self.stage, zoom = self.zoom, rest = neutral.rest
         return await Task.detached(priority: .utility) {
             photos.map { data -> StageShot in
                 let size = Shot.size(data)
                 let blank = StageShot(body: nil, face: nil, width: size?.width ?? 1, height: size?.height ?? 1)
                 guard let image = Shot.small(data, side: 2000) else { return blank }
-                return (try? StageScorer.score(image, mark: stage, zoom: zoom, width: size?.width, height: size?.height)) ?? blank
+                return (try? StageScorer.score(image, mark: stage, zoom: zoom, width: size?.width, height: size?.height,
+                                               neutral: rest)) ?? blank
             }
         }.value
     }
@@ -214,6 +252,9 @@ struct Glimpse: Sendable {
     var body: CGRect?
     var energy = 0.0
     var wear: Wear?
+    /// The performer's face as measured, and how far it is turned away.
+    var mien: Mien?
+    var turned = 0.0
 }
 
 /// Looks at a frame of the live picture: is somebody at the mark, how much
@@ -225,7 +266,7 @@ enum StageEye {
         let humans = VNDetectHumanRectanglesRequest()
         humans.upperBodyOnly = false
         let poses = VNDetectHumanBodyPoseRequest()
-        let faces = VNDetectFaceRectanglesRequest()
+        let faces = VNDetectFaceLandmarksRequest()
         try? VNImageRequestHandler(cvPixelBuffer: pixels, orientation: orientation).perform([humans, poses, faces])
         func flip(_ box: CGRect) -> CGRect { CGRect(x: box.minX, y: 1 - box.maxY, width: box.width, height: box.height) }
         let bodies = (humans.results ?? []).map { flip($0.boundingBox) }
@@ -237,6 +278,13 @@ enum StageEye {
         let aspect = sideways ? h / max(1, w) : w / max(1, h)
         let energy = StageScorer.pose(poses.results ?? [], in: body, aspect: aspect)?.energy ?? 0
         let wear = Wear.read(CIImage(cvPixelBuffer: pixels).oriented(orientation), body: body, context: context)
-        return Glimpse(body: body, energy: energy, wear: wear)
+        // The performer's own face: in the upper part of their body.
+        let own = (faces.results ?? []).first { face in
+            let box = flip(face.boundingBox)
+            return body.insetBy(dx: -body.width * 0.15, dy: -body.height * 0.1).contains(CGPoint(x: box.midX, y: box.midY))
+                && box.midY < body.minY + body.height * 0.5
+        }
+        return Glimpse(body: body, energy: energy, wear: wear, mien: own.flatMap(Mien.read),
+                       turned: abs(Double(truncating: own?.yaw ?? 0)))
     }
 }

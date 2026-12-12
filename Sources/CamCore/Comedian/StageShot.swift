@@ -14,7 +14,7 @@ public enum Cut: String, Codable, Sendable, CaseIterable {
 
 /// What set the camera off.
 public enum Cue: String, Codable, Sendable {
-    case laugh, gesture, steady, hand
+    case laugh, gesture, face, steady, hand
 }
 
 /// A part of a photo, 0 to 1, origin top left.
@@ -38,15 +38,20 @@ public struct StageShot: Sendable {
     public var turned: Double
     /// Mouth opening over mouth width.
     public var mouthOpen: Double
+    /// 0 to 1: how much the face is doing, against this performer's face
+    /// at rest when that is known.
+    public var lively: Double
+    /// The face as measured, for the log.
+    public var expression: Mien?
     public var energy: Double
     /// The photo's size in pixels.
     public var width: Int
     public var height: Int
 
     public init(body: CGRect?, face: CGRect?, faceQuality: Double = 0, turned: Double = 0, mouthOpen: Double = 0,
-                energy: Double = 0, width: Int, height: Int) {
+                lively: Double = 0, energy: Double = 0, width: Int, height: Int) {
         self.body = body; self.face = face; self.faceQuality = faceQuality; self.turned = turned
-        self.mouthOpen = mouthOpen; self.energy = energy; self.width = width; self.height = height
+        self.mouthOpen = mouthOpen; self.lively = lively; self.energy = energy; self.width = width; self.height = height
     }
 
     private static func ramp(_ x: Double, from: Double, to: Double) -> Double {
@@ -90,9 +95,11 @@ public struct StageShot: Sendable {
 
     public var closeScore: Double {
         guard face != nil else { return 0 }
-        let lively = 0.55 + 0.45 * StageShot.ramp(mouthOpen, from: 0.05, to: 0.4)
+        // A face that is doing something is worth twice and a half a face
+        // that is only talking; the talking one is still a picture.
+        let alive = 0.4 + 0.6 * lively
         let sharp = 0.3 + 0.7 * StageShot.ramp(closePixels, from: 450, to: 1100)
-        return faceSeen * lively * sharp * (0.8 + 0.2 * energy)
+        return faceSeen * alive * sharp * (0.8 + 0.2 * energy)
     }
 
     /// Is the body inside the photo, not cut off by an edge?
@@ -114,7 +121,7 @@ public enum StageScorer {
     /// Finds the performer nearest `mark` (0 to 1, top left origin) in an
     /// upright picture and measures them.
     public static func score(_ image: CGImage, mark: Stage = .middle, zoom: Double = 1,
-                             width: Int? = nil, height: Int? = nil) throws -> StageShot {
+                             width: Int? = nil, height: Int? = nil, neutral: Mien? = nil) throws -> StageShot {
         let humans = VNDetectHumanRectanglesRequest()
         humans.upperBodyOnly = false
         let faces = VNDetectFaceLandmarksRequest()
@@ -152,6 +159,10 @@ public enum StageScorer {
                 shot.faceQuality = Double(quality.results?.first?.faceCaptureQuality ?? 0)
                 shot.turned = abs(Double(truncating: face.yaw ?? 0))
                 shot.mouthOpen = FaceScorer.mouthShape(face).open
+                if let expression = Mien.read(face) {
+                    shot.expression = expression
+                    shot.lively = expression.lively(against: neutral)
+                }
             }
         }
         if let pose = pose(poses.results ?? [], in: body ?? shot.face, aspect: aspect) { shot.energy = pose.energy }

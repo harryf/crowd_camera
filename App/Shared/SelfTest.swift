@@ -46,7 +46,8 @@ enum SelfTest {
         let bytes = frames.compactMap { name in
             (try? FileManager.default.attributesOfItem(atPath: show.store.frames(record).appendingPathComponent(name).path)[.size]) as? Int
         }.reduce(0, +)
-        return "log [\(kinds)], settings line with \(settings) fields, sound-1.csv \(Study.heard(text("sound-1.csv")).count) readings, "
+        let sizes = text("log.jsonl").split(separator: "\n").first { $0.contains("\"photo_size\"") }.map(String.init) ?? "no photo_size line"
+        return "\(sizes); log [\(kinds)], settings line with \(settings) fields, sound-1.csv \(Study.heard(text("sound-1.csv")).count) readings, "
             + "looks-1.jsonl \(text("looks-1.jsonl").split(separator: "\n").count) lines, \(frames.count) pictures of the room (\(bytes / 1000) KB)"
     }
 

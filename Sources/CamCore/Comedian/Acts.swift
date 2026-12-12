@@ -86,6 +86,10 @@ public struct Acts: Sendable {
     public var other: Double
     /// Seconds without anybody before the stage counts as empty.
     public var gap: Double
+    /// Seconds the clothing must stay unlike the current person before
+    /// somebody else is believed. Arms across the chest and a turn to the
+    /// side pass in less.
+    public var patience: Double
 
     public private(set) var known: [Wear] = []
     /// Who is on stage, from 1. Nil while the stage is empty or the person
@@ -93,15 +97,25 @@ public struct Acts: Sendable {
     public private(set) var current: Int?
     private var recent: [Wear] = []
     private var emptySince: Double?
+    private var unlikeSince: Double?
+    private var rebasing = false
 
-    public init(window: Int = 6, same: Double = 0.7, other: Double = 0.5, gap: Double = 6) {
-        self.window = window; self.same = same; self.other = other; self.gap = gap
+    public init(window: Int = 6, same: Double = 0.7, other: Double = 0.5, gap: Double = 6, patience: Double = 3) {
+        self.window = window; self.same = same; self.other = other; self.gap = gap; self.patience = patience
     }
 
     public var count: Int { known.count }
 
     /// Likeness of the last looks to the current person, for the log.
     public private(set) var likeness = 0.0
+
+    /// The zoom has moved: the same clothes read differently from nearer
+    /// or farther, and a zoom does not change who is on stage. The next
+    /// looks are taken as the current person's clothes, not compared.
+    public mutating func rebase() {
+        recent = []
+        rebasing = current != nil
+    }
 
     /// One look at the stage. `wear` is nil when nobody stands there.
     @discardableResult
@@ -111,6 +125,8 @@ public struct Acts: Sendable {
             if time - (emptySince ?? time) >= gap {
                 current = nil
                 recent = []
+                unlikeSince = nil
+                rebasing = false
             }
             return current
         }
@@ -118,10 +134,27 @@ public struct Acts: Sendable {
         recent.append(wear)
         if recent.count > window { recent.removeFirst(recent.count - window) }
         guard recent.count >= window, let now = Wear.mean(recent) else { return current }
+        if rebasing, let current {
+            rebasing = false
+            unlikeSince = nil
+            known[current - 1] = now
+            likeness = 1
+            return current
+        }
         if let current {
             likeness = now.like(known[current - 1])
-            if likeness >= other { return current }
+            if likeness >= other {
+                unlikeSince = nil
+                // What they wear is learned a little better with every sure look.
+                if likeness >= same, let both = Wear.mean([Wear](repeating: known[current - 1], count: 19) + [now]) {
+                    known[current - 1] = both
+                }
+                return current
+            }
+            if unlikeSince == nil { unlikeSince = time }
+            if time - (unlikeSince ?? time) < patience { return current }
         }
+        unlikeSince = nil
         // Somebody else, or the first look after an empty stage.
         var best: (index: Int, like: Double)?
         for (i, wear) in known.enumerated() where i + 1 != current {

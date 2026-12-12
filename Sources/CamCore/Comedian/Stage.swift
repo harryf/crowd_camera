@@ -78,6 +78,12 @@ public struct Stage: Codable, Sendable, Equatable {
     /// A person smaller than this part of the picture's height is too far
     /// away to be the act.
     static let smallest = 0.06
+
+    /// Somebody who more than fills the picture is not performing: they
+    /// are walking up to the phone, or past it.
+    public static func tooNear(_ body: CGRect) -> Bool {
+        body.height > 0.92 || (body.minY < 0.01 && body.maxY > 0.99)
+    }
 }
 
 /// Turns places between the camera's own picture (on its side, as the

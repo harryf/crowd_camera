@@ -218,7 +218,7 @@ func learn(_ args: [String]) throws {
             print("no kept photos named in the log (a show from before 0.9.0 names none)")
         } else {
             print("cue        kept  weeded  deleted  liked  shared  stayed  mean score")
-            for cue in ["laugh", "gesture", "steady", "hand"] {
+            for cue in ["laugh", "gesture", "face", "steady", "hand"] {
                 let mine = fates.filter { $0.cue == cue }
                 guard !mine.isEmpty else { continue }
                 func n(_ test: (Study.Fate) -> Bool) -> String { "\(mine.filter(test).count)" }
@@ -294,6 +294,10 @@ func stage(_ args: [String]) throws {
         let ms = Int(Date().timeIntervalSince(started) * 1000)
         let name = url.deletingPathExtension().lastPathComponent
         print("\(name)  \(image.width)x\(image.height)  body \(shot.body == nil ? "no" : "yes")  face \(shot.face == nil ? "no" : "yes")  quality \(two(shot.faceQuality))  turned \(two(shot.turned))  mouth \(two(shot.mouthOpen))  energy \(two(shot.energy))  close \(two(shot.closeScore)) (\(Int(shot.closePixels)) px)  wide \(two(shot.wideScore))\(shot.whole ? "" : " cut off")  (\(ms) ms)")
+        if let e = shot.expression {
+            let parts = e.parts().sorted { $0.key < $1.key }.map { "\($0.key) \(two($0.value))" }.joined(separator: " ")
+            print("    lively \(two(shot.lively)) against the stock rest: \(parts)  [open \(two(e.open)) wide \(two(e.wide)) brow \((e.brow * 1000).rounded() / 1000) eye \(two(e.eye)) roll \(two(e.roll))]")
+        }
         guard let out else { continue }
         let whole = CIImage(cgImage: image)
         if let body = shot.body, let wear = Wear.read(whole, body: body, context: LookEngine.context) {

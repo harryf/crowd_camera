@@ -26,7 +26,7 @@ The first screen offers **Crowd** and **Comedian** and says where the phone goes
 2. Tap **Aim at the stage**. The camera comes on. Tap where the comedian will stand: the banner, the mic stand or the back wall. A yellow frame shows who the app follows. The zoom is automatic unless you choose a lens at the top left.
 3. Tap Start. Pause, Resume and Stop work as in crowd mode.
 
-It takes photos when the crowd laughs, on a big gesture, and every 20 seconds in between, but only while somebody stands on the stage and no music plays. Of each performer it keeps the best four close pictures (chest and face) and four wide ones (whole body), from different moments. Both are cut from the same photo.
+It takes photos when the crowd laughs, on a big gesture, when the performer pulls a face, and every 20 seconds in between, but only while somebody stands on the stage and no music plays. Of each performer it keeps the best four close pictures (chest and face) and four wide ones (whole body), from different moments. Both are cut from the same photo. For the close pictures a face that is doing something (a shout, a grin, raised brows) beats one that is only talking; the talking ones are kept when there is nothing better.
 
 Performers are told apart by what they wear and numbered in the order of their first kept photo: `comedian-01_211432-123_close`. The host keeps one number all night. Two people in the same shirt share a number. Real names come later, with the Stage Timer.
 

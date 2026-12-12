@@ -1,6 +1,6 @@
 # Comedy Cam
 
-An iPhone app for IN YOUR FACE Comedy shows, called Crowd Camera until 12 December 2026. It has two modes, chosen on the first screen. Crowd mode: the phone stands by the stage facing the crowd, hears laughter, shoots a burst per laugh and keeps the photos with the best laughing faces. Comedian mode (0.8.0, first version, untried on a stage): the phone stands upright at the back and faces the stage, follows whoever stands at the marked place, shoots on laughs, act-outs and in between, and keeps the best close and wide pictures of each performer. After the show the photos get a look and are sent to the Mac in one go; a copy into a Photos album is optional. A show can take its name from a calendar event. The photos are for the website's moments and for Meta ads. The Stage Timer link for real names is not built; `PLAN.md` (local only) has the wider plan.
+An iPhone app for IN YOUR FACE Comedy shows, called Crowd Camera until 12 December 2026. It has two modes, chosen on the first screen. Crowd mode: the phone stands by the stage facing the crowd, hears laughter, shoots a burst per laugh and keeps the photos with the best laughing faces. Comedian mode (0.8.0, first version, untried on a stage): the phone stands upright at the back and faces the stage, follows whoever stands at the marked place, shoots on laughs, act-outs, pulled faces and in between, and keeps the best close and wide pictures of each performer. After the show the photos get a look and are sent to the Mac in one go; a copy into a Photos album is optional. A show can take its name from a calendar event. The photos are for the website's moments and for Meta ads. The Stage Timer link for real names is not built; `PLAN.md` (local only) has the wider plan.
 
 The GitHub repo is `harryf/comedy_cam` (renamed 12 December 2026). The folder on the Mac (`crowd_camera`) and the bundle id (`ch.inyourfacecomedy.crowdcamera`) still carry the old name. The bundle id stays so the app on the phone keeps its shows and settings.
 
@@ -37,7 +37,7 @@ Harry has no paid Apple developer account. The app is signed with his free Apple
 ## Commands
 
 ```sh
-scripts/test.sh                                   # tests (122)
+scripts/test.sh                                   # tests (131)
 swift run camlab listen <audio> --csv out.csv   # laughs the phone would hear
 swift run camlab auto out.csv [--scale 0.6]     # replay the automatic level
 swift run camlab replay lab-out/corpus/*.csv --quiet   # automatic level and music gate over many recordings
@@ -98,6 +98,8 @@ I can run the tests, the lab, an iOS compile, an install and a launch (`xcrun de
 - Ad results: `bun script/meta-insights.ts --days 90` in `~/Code/personal/inyourfacecomedy` (read only) writes `script/meta-out/insights-<date>.json`; ad pictures are in `meta-ads/creative/bank/<set>/<id>-post.png`, their photos named in `meta-ads/bank/*.yml`.
 
 ## State on 12 December 2026
+
+Version 0.9.1 follows Harry's second home test (32 s; the gesture shot worked, the close cut was soft, one person was counted as three acts) and his wish for animated faces in the close cuts. New: `Mien`, `Neutral` and `FaceCue` in `Sources/CamCore/Comedian/Mien.swift` (the face measured against the performer's own rest; a fourth cue, `face`; the close score uses it), `Acts.patience` and `Acts.rebase` (3 s of doubt before a new person; clothes learned again after a zoom move), `Stage.tooNear` (somebody walking up to the phone is not the act), photos up to 6,000 px wide in comedian mode (`Director.photoWidth`, the log's `photo_size` line says what the camera offered), and `took_ms` in burst lines. The 5x lens for close shots was considered and not built (see `ISA.md`, Decisions). The name `Expression` clashes with Foundation, hence `Mien`. Tested on the Mac only (131 tests); `ISA.md` C123 to C126 are open. Every number in `Mien` is a first guess from about twenty faces.
 
 Version 0.9.0 adds the learning data (Harry: both modes rest on guesses, the app must record enough to learn from). A show keeps `settings` and `passed` lines, ids and scores of kept and weeded photos, every sound reading (`sound-N.csv`, lab format), every look at the stage (`looks-N.jsonl`), a small copy of every burst shot and a picture of the room every 5 s (`frames/`), and the review's verdicts (heart, delete, share). `scripts/pull.sh` and `camlab learn` read it; "Send learning data" zips it for AirDrop. Self-test on the phone in both modes: settings line, sound readings, looks and a room picture were written. Not seen: burst copies on the phone, the heart, the two menu items, the zip (`ISA.md` C107 to C112). Battery cost of the video frames in crowd mode is not measured. No 0.9.0 show with photos exists yet, so `camlab learn` has only read a made-up one and three old ones.
 
