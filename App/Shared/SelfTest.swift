@@ -12,11 +12,15 @@ enum SelfTest {
         let dog = Watchdog()
         dog.start()
         try? await Task.sleep(for: .seconds(1))
-        say("start")
+        // `-selftest comedian` runs the other mode; the setting is put back.
+        let usual = show.mode
+        if CommandLine.arguments.contains("comedian") { show.mode = .comedian }
+        say("start, \(show.mode.rawValue) mode")
         Task { await show.start(wait: 0) }
         try? await Task.sleep(for: .seconds(4))
         say("4 s in: phase \(show.phase), note '\(show.note)', longest stall \(dog.take()) ms")
         say("motion: \(show.motionWord)")
+        say("stage: \(show.sightWord)")
         let before = Date()
         await show.stop()
         say("stop returned after \(Int(Date().timeIntervalSince(before) * 1000)) ms, phase \(show.phase)")
@@ -24,6 +28,7 @@ enum SelfTest {
         say("2 s after stop: longest stall \(dog.take()) ms")
         try? await Task.sleep(for: .seconds(12))
         say("14 s after stop: longest stall \(dog.take()) ms, phase \(show.phase)")
+        show.mode = usual
         say("done")
         exit(0)
     }

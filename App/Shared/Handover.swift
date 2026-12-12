@@ -77,7 +77,12 @@ final class Handover: ObservableObject {
             if let jpeg = await finished(photo, in: show) {
                 let number = String(index + 1).leftPadded(3)
                 let score = String(Int((min(0.99, photo.score) * 100).rounded())).leftPadded(2)
-                let name = "\(show.id)_\(number)_score\(score).jpg"
+                // A comedian's photo says who, when and which cut.
+                let day = DateFormatter()
+                day.dateFormat = "yyyy-MM-dd"
+                let name = show.kind == .comedian
+                    ? "\(day.string(from: photo.taken))_\(photo.id).jpg"
+                    : "\(show.id)_\(number)_score\(score).jpg"
                 let url = folder.appendingPathComponent(name)
                 if (try? jpeg.write(to: url)) != nil { urls.append(url) }
             }

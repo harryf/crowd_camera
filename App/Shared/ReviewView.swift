@@ -478,8 +478,13 @@ struct Tile: View {
         Thumb(show: show, photo: photo)
             .overlay(alignment: .bottomLeading) {
                 HStack(spacing: 3) {
-                    Image(systemName: photo.byHand ? "hand.tap.fill" : "face.smiling")
-                    if !photo.byHand { Text("\(photo.laughing)") }
+                    if let cut = photo.cut {
+                        Image(systemName: cut == .close ? "person.crop.square" : "figure.stand")
+                        if let who = photo.who { Text("\(who)") }
+                    } else {
+                        Image(systemName: photo.byHand ? "hand.tap.fill" : "face.smiling")
+                        if !photo.byHand { Text("\(photo.laughing)") }
+                    }
                 }
                 .font(.caption2.weight(.bold).monospacedDigit()).foregroundStyle(Brand.cream)
                 .padding(.horizontal, 6).padding(.vertical, 3)
@@ -644,8 +649,15 @@ struct PhotoPager: View {
 
     /// The few facts about a photo, short enough for one line.
     private func facts(_ photo: PhotoRecord, in show: ShowRecord) -> String {
-        var parts = [photo.byHand ? "By hand" : "Laugh \(photo.laugh)"]
-        if !photo.byHand { parts.append("\(photo.laughing) laughing") }
+        var parts: [String] = []
+        if show.kind == .comedian {
+            parts.append(photo.who.map { "Comedian \($0)" } ?? "Stage")
+            if let cut = photo.cut { parts.append(cut.rawValue) }
+            if let cue = photo.cue { parts.append(cue == .hand ? "by hand" : cue.rawValue) }
+        } else {
+            parts.append(photo.byHand ? "By hand" : "Laugh \(photo.laugh)")
+            if !photo.byHand { parts.append("\(photo.laughing) laughing") }
+        }
         parts.append(photo.taken.formatted(date: .omitted, time: .shortened))
         if let position = photo.position, show.photos.contains(where: { ($0.position ?? 1) != 1 }) {
             parts.append("position \(position)")

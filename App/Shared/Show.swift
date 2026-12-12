@@ -35,12 +35,28 @@ final class Show: ObservableObject {
     /// The phone was knocked or picked up and has not come to rest yet: no
     /// photos meanwhile.
     @Published var moving = false
+    /// The camera is on before a show, so the stage can be marked.
+    @Published var aiming = false
+    /// What a mode that follows its subject says it sees.
+    @Published var stageWord = ""
+    @Published var onStage = true
+    /// The subject and the marked place, on the screen.
+    @Published var subjectBox: CGRect?
+    @Published var stageMark: CGPoint?
+    /// The place marked with a tap. Nil: the middle of the picture.
+    @Published var stage: Stage?
 
     /// What the camera is pointed at. Takes effect at the next Start.
     @AppStorage("mode") var mode = Mode.crowd
     @AppStorage("sensitivity") var sensitivity: Sensitivity = .auto
-    /// 0 means work it out from the faces.
-    @AppStorage("zoom") var zoom = 0.0
+    /// 0 means work it out from what is seen. Each mode keeps its own.
+    var zoom: Double {
+        get { UserDefaults.standard.double(forKey: Mode.ready(mode).key("zoom")) }
+        set {
+            objectWillChange.send()
+            UserDefaults.standard.set(newValue, forKey: Mode.ready(mode).key("zoom"))
+        }
+    }
     @AppStorage("keepPerLaugh") var keepPerLaugh = 2
     @AppStorage("photoLimit") var photoLimit = 150
     @AppStorage("recordSound") var recordSound = true
@@ -77,6 +93,8 @@ final class Show: ObservableObject {
     private var added = 0
     /// Goes up with every countdown, so a called off one knows it is over.
     private var wave = 0
+    /// Looks at the stage a following mode has reported, for the self-test.
+    private var sights = 0
 
     /// Shots in one laugh: at least `fewest` even if the laugh is short,
     /// at most `most`, one every `gap`.
@@ -95,6 +113,7 @@ final class Show: ObservableObject {
     /// `wait`: seconds to count down first; nil takes the setting.
     func start(wait: Int? = nil) async {
         guard phase == .idle else { return }
+        endAim()
         note = ""
         word = ""
         guard await Camera.allowed() else { note = "Camera access is off. Settings, IYF Cam."; return }
@@ -109,6 +128,7 @@ final class Show: ObservableObject {
         // A show from the calendar goes on in its own folder if it was
         // started before; laughs and seats count on from there.
         director = Directors.make(Mode.ready(mode))
+        director.stage = stage ?? .middle
         let begun = store.begin(diary.show(), mode: director.mode)
         let show = begun.show
         record = show
@@ -250,12 +270,16 @@ final class Show: ObservableObject {
         do {
             try await camera.start(zoom: zoom > 0 ? zoom : 1)
             zoomNow = zoom > 0 ? zoom : 1
+            director.zoom = zoomNow
+            camera.setShutter(director.shutter)
+            director.watch(with: camera) { [weak self] sight in self?.saw(sight) }
             try await listener.start(record: recordSound ? store.soundFile(show) : nil,
                                onSound: { [weak self] sound in Task { @MainActor in self?.heard(sound) } },
                                onFailure: { [weak self] text in Task { @MainActor in self?.note = text } })
             return true
         } catch {
             note = "Could not start: \(error.localizedDescription)"
+            director.unwatch(camera)
             camera.stop()
             return false
         }
@@ -266,7 +290,12 @@ final class Show: ObservableObject {
         framing?.cancel()
         framing = nil
         listener.stop()
+        director.unwatch(camera)
         camera.stop()
+        subjectBox = nil
+        stageMark = nil
+        stageWord = ""
+        onStage = true
         laughing = false
         music = false
         level = 0
@@ -283,8 +312,7 @@ final class Show: ObservableObject {
                 // Stopped, paused or started again meanwhile: not ours any more.
                 guard !Task.isCancelled, phase == .framing else { return }
                 let fit = found.zoom
-                zoomNow = fit
-                camera.setZoom(fit)
+                zoomTo(fit)
                 if let show = record { store.log(show, "framing", ["faces": found.faces, "zoom": fit]) }
             }
             guard !Task.isCancelled, phase == .framing else { return }
@@ -302,6 +330,104 @@ final class Show: ObservableObject {
         record = show
         store.save(show)
     }
+
+    private func zoomTo(_ value: Double) {
+        zoomNow = value
+        director.zoom = value
+        camera.setZoom(value)
+    }
+
+    // MARK: aiming and following
+
+    /// Camera on before the show, for a mode whose subject is marked with
+    /// a tap. Nothing is recorded.
+    func aim() async {
+        guard phase == .idle, !aiming else { return }
+        note = ""
+        word = ""
+        guard await Camera.allowed() else { note = "Camera access is off. Settings, IYF Cam."; return }
+        guard phase == .idle, !aiming else { return }
+        director = Directors.make(Mode.ready(mode))
+        director.stage = stage ?? .middle
+        do {
+            try await camera.start(zoom: zoom > 0 ? zoom : 1)
+        } catch {
+            note = "Could not start: \(error.localizedDescription)"
+            return
+        }
+        zoomNow = zoom > 0 ? zoom : 1
+        director.zoom = zoomNow
+        camera.setShutter(director.shutter)
+        aiming = true
+        UIApplication.shared.isIdleTimerDisabled = true
+        director.watch(with: camera) { [weak self] sight in self?.saw(sight) }
+    }
+
+    func endAim() {
+        guard aiming else { return }
+        aiming = false
+        director.unwatch(camera)
+        camera.stop()
+        subjectBox = nil
+        stageMark = nil
+        stageWord = ""
+        onStage = true
+        UIApplication.shared.isIdleTimerDisabled = false
+    }
+
+    /// Another mode for the next show.
+    func choose(_ wanted: Mode) {
+        guard phase == .idle, wanted != mode else { return }
+        endAim()
+        mode = wanted
+        stage = nil
+        word = ""
+    }
+
+    /// May the stage be marked with a tap right now?
+    var marks: Bool { director.mode.aims && (aiming || phase == .running || phase == .framing) }
+
+    /// A tap on the live picture: this is where the performer stands.
+    func mark(at screen: CGPoint) {
+        guard marks, let native = camera.native(fromScreen: screen),
+              (0...1).contains(native.x), (0...1).contains(native.y) else { return }
+        let place = Turn.upright(native, angle: camera.angle)
+        let marked = Stage(x: place.x, y: place.y, zoom: zoomNow)
+        stage = marked
+        director.stage = marked
+        camera.pointAt(native)
+        stageMark = screen
+        if let show = record {
+            store.log(show, "stage", ["x": (place.x * 1000).rounded() / 1000, "y": (place.y * 1000).rounded() / 1000,
+                                      "zoom": zoomNow])
+        }
+    }
+
+    /// What a following mode sees, a few times a second.
+    private func saw(_ sight: Sight) {
+        guard aiming || phase == .running || phase == .framing else { return }
+        sights += 1
+        stageWord = sight.word
+        onStage = director.ready
+        let angle = camera.angle
+        subjectBox = sight.box.flatMap { camera.screen(native: Turn.native($0, angle: angle)) }
+        if let stage {
+            let p = stage.point(at: zoomNow)
+            let dot = CGRect(x: p.x - 0.001, y: p.y - 0.001, width: 0.002, height: 0.002)
+            stageMark = camera.screen(native: Turn.native(dot, angle: angle)).map { CGPoint(x: $0.midX, y: $0.midY) }
+        } else {
+            stageMark = nil
+        }
+        if let fit = sight.fit, zoom == 0, burst == nil {
+            if let show = record { store.log(show, "zoom", ["from": zoomNow, "to": fit]) }
+            zoomTo(fit)
+        }
+        guard let cue = sight.cue, phase == .running, !moving, !music, burst == nil else { return }
+        burst = Task { await self.shootBurst(number: 0, cue: cue) }
+    }
+
+    /// One line for the self-test: does the mode see the stage?
+    var sightWord: String { "\(sights) looks, \(stageWord.isEmpty ? "nothing said" : stageWord), zoom \(zoomNow)" }
 
     // MARK: motion
 
@@ -329,6 +455,9 @@ final class Show: ObservableObject {
                 // are wrong and the zoom may no longer fit.
                 nextPosition()
                 director.reset(after: show.photos)
+                // The mark was a place in the old picture.
+                stage = nil
+                director.stage = .middle
                 store.log(show, "new_place", ["position": position])
                 frame()
             } else {
@@ -354,10 +483,11 @@ final class Show: ObservableObject {
 
     func setZoom(_ value: Double) {
         zoom = value
-        guard phase == .running || phase == .framing else { return }
+        guard phase == .running || phase == .framing || aiming else { return }
         if value > 0 {
-            zoomNow = value
-            camera.setZoom(value)
+            zoomTo(value)
+        } else if aiming {
+            zoomTo(1)
         } else {
             frame()
         }
@@ -369,8 +499,7 @@ final class Show: ObservableObject {
         Task {
             do {
                 let data = try await camera.shoot()
-                let shot = await director.judge(data)
-                keep(data, shot: shot, laugh: 0, stars: nil, worths: shot.faces.map(\.worth))
+                keep(data, await director.judge(data), laugh: 0)
             } catch {
                 note = "Photo: \(error.localizedDescription)"
             }
@@ -412,17 +541,21 @@ final class Show: ObservableObject {
                 laughs += 1
                 store.log(show, "laugh", ["n": laughs, "level": sound.reaction, "laugh": sound.laugh,
                                           "cheer": sound.cheer, "line": trigger.on])
-                if burst == nil { burst = Task { await self.shootBurst(number: self.laughs) } }
+                if burst == nil, director.ready { burst = Task { await self.shootBurst(number: self.laughs, cue: .laugh) } }
             case .ended:
                 laughing = false
             }
         }
     }
 
-    private func shootBurst(number: Int) async {
+    /// `cue`: a laugh is shot for as long as it lasts; an act-out gets
+    /// three photos and a photo in between two.
+    private func shootBurst(number: Int, cue: Cue) async {
         defer { burst = nil }
         var photos: [Data] = []
-        while phase == .running, !moving, photos.count < most, laughing || photos.count < fewest {
+        let wanted: Int? = cue == .laugh ? nil : (cue == .gesture ? 3 : 2)
+        while phase == .running, !moving, photos.count < most,
+              wanted.map({ photos.count < $0 }) ?? (laughing || photos.count < fewest) {
             do {
                 photos.append(try await camera.shoot())
             } catch {
@@ -433,34 +566,29 @@ final class Show: ObservableObject {
         }
         guard !photos.isEmpty, let show = record else { return }
         let light = camera.light
-        let verdict = await director.choose(from: photos, zoom: zoomNow, have: record?.photos ?? show.photos,
-                                            keep: keepPerLaugh)
-        let shots = verdict.shots, chosen = verdict.picks
-        let scores = shots.map(\.score)
-        for pick in chosen {
-            keep(photos[pick.index], shot: shots[pick.index], laugh: number, stars: pick.stars, worths: pick.worths)
-        }
-        store.log(show, "burst", ["laugh": number, "shots": photos.count,
-                                  "scores": scores.map { ($0 * 100).rounded() / 100 },
-                                  "faces": shots.map(\.faces.count), "laughing": shots.map(\.laughing),
-                                  "kept": chosen.map(\.index), "stars": chosen.map(\.stars), "seats": director.people,
-                                  "iso": light.iso, "shutter": light.shutter,
-                                  "zoom": zoomNow, "battery": battery, "position": position])
+        let verdict = await director.choose(from: photos, have: record?.photos ?? show.photos,
+                                            keep: keepPerLaugh, cue: cue)
+        for pick in verdict.picks { keep(photos[pick.index], pick, laugh: number) }
+        var line: [String: Any] = ["laugh": number, "shots": photos.count,
+                                   "scores": verdict.scores.map { ($0 * 100).rounded() / 100 },
+                                   "kept": verdict.picks.map(\.index), "seats": director.people,
+                                   "iso": light.iso, "shutter": light.shutter,
+                                   "zoom": zoomNow, "battery": battery, "position": position]
+        line.merge(verdict.log) { _, mode in mode }
+        store.log(show, "burst", line)
     }
 
-    /// Puts a photo on the show's shelf and drops the weakest if the show is
-    /// over its allowance.
-    /// `worths`: each face's worth, faded for people the show has enough of;
-    /// the crop follows these.
-    private func keep(_ data: Data, shot: ScoredShot, laugh: Int, stars: [Int]?, worths: [Double]) {
+    /// Puts a photo on the show's shelf and lets go of what the mode says
+    /// the show can do without.
+    private func keep(_ data: Data, _ keeper: Keeper, laugh: Int) {
         guard var show = record else { return }
         let stamp = DateFormatter()
         stamp.dateFormat = "HHmmss-SSS"
-        var boxes = shot.faces.map(FaceBox.init)
-        for i in boxes.indices where i < worths.count { boxes[i].worth = worths[i] }
-        let photo = PhotoRecord(id: stamp.string(from: Date()), laugh: laugh, taken: Date(), score: shot.score,
-                                laughing: shot.laughing, faces: boxes, stars: stars, position: position,
-                                tilt: steady.tilt.map { ($0 * 10).rounded() / 10 })
+        let name = [keeper.prefix, stamp.string(from: Date()), keeper.suffix].compactMap { $0 }.joined(separator: "_")
+        let photo = PhotoRecord(id: name, laugh: laugh, taken: Date(), score: keeper.score,
+                                laughing: keeper.laughing, faces: keeper.faces, stars: keeper.stars, position: position,
+                                tilt: steady.tilt.map { ($0 * 10).rounded() / 10 },
+                                who: keeper.who, cut: keeper.cut, frame: keeper.frame, cue: keeper.cue)
         do {
             try store.write(data, for: photo, in: show)
         } catch {
@@ -468,7 +596,7 @@ final class Show: ObservableObject {
             return
         }
         show.photos.append(photo)
-        let extra = Budget.over(show.photos, limit: photoLimit)
+        let extra = director.weed(show.photos, limit: photoLimit)
         if !extra.isEmpty {
             store.erase(extra, in: show)
             show.photos.removeAll { extra.contains($0.id) }
@@ -478,7 +606,7 @@ final class Show: ObservableObject {
         record = show
         store.save(show)
         kept = show.photos.count
-        added += 1
+        if !extra.contains(photo.id) { added += 1 }
     }
 
     /// Keeps the battery reading on the screen fresh between health notes.

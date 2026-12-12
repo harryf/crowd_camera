@@ -16,6 +16,22 @@ No paid developer account is needed, only an Apple ID.
 
 A free Apple ID signs the app for 7 days. After that it will not open: plug in and run `scripts/install.sh` again. Photos and logs stay.
 
+## Two modes
+
+The first screen offers **Crowd** and **Comedian** and says where the phone goes. Crowd mode is the rest of this page. Each show is shot in one mode; two phones can shoot both at once.
+
+### Comedian mode
+
+1. Stand the phone upright at the back of the room, facing the stage. On its side works too.
+2. Tap **Aim at the stage**. The camera comes on. Tap where the comedian will stand: the banner, the mic stand or the back wall. A yellow frame shows who the app follows. The zoom is automatic unless you choose a lens at the top left.
+3. Tap Start. Pause, Resume and Stop work as in crowd mode.
+
+It takes photos when the crowd laughs, on a big gesture, and every 20 seconds in between, but only while somebody stands on the stage and no music plays. Of each performer it keeps the best four close pictures (chest and face) and four wide ones (whole body), from different moments. Both are cut from the same photo.
+
+Performers are told apart by what they wear and named in the order they appear: `comedian-01_211432-123_close`. The host keeps one number all night. Two people in the same shirt share a number. Real names come later, with the Stage Timer.
+
+Both numbers (how many of each, how often in between) are under the gear, Comedian mode. A tap on the picture during the show marks the stage again.
+
 ## At a show
 
 1. Flip the ring switch to silent, or every photo clicks.

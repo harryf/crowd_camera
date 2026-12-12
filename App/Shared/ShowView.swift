@@ -25,9 +25,19 @@ struct ShowView: View {
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
-            CameraPreview(session: show.camera.session, live: show.active && !dark)
+            CameraPreview(camera: show.camera, live: (show.active || show.aiming) && !dark)
                 .ignoresSafeArea()
-                .opacity(show.phase == .running || show.phase == .framing ? 1 : 0.2)
+                .opacity(show.phase == .running || show.phase == .framing || show.aiming ? 1 : 0.2)
+            if show.marks, !dark {
+                // A tap on the picture marks the stage.
+                Color.clear.contentShape(Rectangle()).ignoresSafeArea()
+                    .onTapGesture(coordinateSpace: .global) { point in
+                        lastTouch = Date()
+                        show.mark(at: point)
+                    }
+                    .accessibilityLabel("The live picture. Tap the stage.")
+                SightMarks(box: show.subjectBox, mark: show.stageMark)
+            }
 
             VStack(spacing: 10) {
                 topBar.frame(height: Brand.touch)
@@ -58,25 +68,38 @@ struct ShowView: View {
         // The show is shot with the phone on its side. Settings and photos
         // may be read either way up.
         .onChange(of: settingsOpen || showsOpen || review != nil) { _, reading in
-            Turning.allow(reading ? .allButUpsideDown : .landscape)
+            Turning.allow(reading ? .allButUpsideDown : turns)
         }
+        .onChange(of: show.mode) { _, _ in Turning.allow(turns) }
+        .onAppear { Turning.allow(turns) }
         .sheet(isPresented: $settingsOpen) { SettingsView() }
         .sheet(isPresented: $showsOpen) { ShowsView() }
         .sheet(item: $review) { shown in NavigationStack { ReviewView(showID: shown.id, closes: true) } }
     }
 
+    /// Crowd photos are shot with the phone on its side. A comedian is
+    /// tall, so that phone may stand upright.
+    private var turns: UIInterfaceOrientationMask {
+        Mode.ready(show.mode).upright ? .allButUpsideDown : .landscape
+    }
+
     private var status: (text: String, tone: Tone) {
         switch show.phase {
-        case .idle: return ("", .quiet)
+        case .idle:
+            guard show.aiming else { return ("", .quiet) }
+            if show.stage == nil { return ("Tap the stage: banner, mic stand or back wall", .loud) }
+            return ("Stage marked. \(show.stageWord.isEmpty ? "Looking" : show.stageWord). Then Start.", .good)
         case .countdown: return ("Put the phone in place. It starts once it stands still.", .loud)
-        case .framing: return show.moving ? ("Moved, waiting", .wait) : ("Finding the crowd", .wait)
+        case .framing: return show.moving ? ("Moved, waiting", .wait) : (Mode.ready(show.mode).finding, .wait)
         case .paused: return ("Paused", .quiet)
         case .stopping: return ("Stopping", .quiet)
         case .running:
             if show.moving { return ("Moved, waiting", .wait) }
             if show.music { return ("Music, waiting", .wait) }
-            if show.learning { return ("Learning the room", .wait) }
-            return show.laughing ? ("Laugh", .loud) : ("Listening", .good)
+            if !show.onStage { return (show.stageWord, .wait) }
+            if show.learning, show.stageWord.isEmpty { return ("Learning the room", .wait) }
+            if show.laughing { return ("Laugh", .loud) }
+            return (show.stageWord.isEmpty ? "Listening" : show.stageWord, .good)
         }
     }
 
@@ -85,22 +108,53 @@ struct ShowView: View {
     private var topBar: some View {
         HStack(spacing: Brand.gap) {
             if show.active, show.phase != .countdown {
-                Chip(icon: "face.smiling", text: "\(show.laughs)")
-                    .accessibilityLabel("\(show.laughs) laughs")
-                Chip(icon: "photo.on.rectangle", text: "\(show.kept)")
-                    .accessibilityLabel("\(show.kept) photos")
-                Chip(icon: batteryIcon, text: "\(Int((show.battery * 100).rounded()))%",
-                     tone: show.battery < 0.2 && !show.charging ? .bad : .plain)
-                    .accessibilityLabel("Battery \(Int((show.battery * 100).rounded())) percent")
-                if show.hot { Chip(icon: "thermometer.high", text: "Hot", tone: .wait) }
+                // An upright phone is narrow: the laugh count gives way.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: Brand.gap) { laughChip; factChips }
+                    HStack(spacing: Brand.gap) { factChips }
+                }
+            } else if show.aiming {
+                zoomMenu
             }
             Spacer(minLength: 0)
             if show.phase == .running || show.phase == .framing {
                 RoundIcon(icon: "camera.fill", label: "Take a photo now") { show.shootNow() }
             }
+            if show.aiming {
+                RoundIcon(icon: "xmark", label: "Stop aiming") { show.endAim() }
+            }
             RoundIcon(icon: "photo.stack", label: "Shows and photos") { showsOpen = true }
             RoundIcon(icon: "gearshape.fill", label: "Settings") { settingsOpen = true }
         }
+    }
+
+    private var laughChip: some View {
+        Chip(icon: "face.smiling", text: "\(show.laughs)").accessibilityLabel("\(show.laughs) laughs")
+    }
+
+    @ViewBuilder private var factChips: some View {
+        Chip(icon: "photo.on.rectangle", text: "\(show.kept)")
+            .accessibilityLabel("\(show.kept) photos")
+        Chip(icon: batteryIcon, text: "\(Int((show.battery * 100).rounded()))%",
+             tone: show.battery < 0.2 && !show.charging ? .bad : .plain)
+            .accessibilityLabel("Battery \(Int((show.battery * 100).rounded())) percent")
+        if show.hot { Chip(icon: "thermometer.high", text: "Hot", tone: .wait) }
+    }
+
+    private func zoomName(_ stop: Double) -> String {
+        stop == stop.rounded() ? "\(Int(stop))x" : "\((stop * 10).rounded() / 10)x"
+    }
+
+    /// The zoom while aiming: left to the app, or one of the lenses.
+    private var zoomMenu: some View {
+        Menu {
+            Button("Automatic") { show.setZoom(0) }
+            ForEach(show.zoomStops, id: \.self) { stop in Button(zoomName(stop)) { show.setZoom(stop) } }
+        } label: {
+            Chip(icon: "plus.magnifyingglass",
+                 text: show.zoom == 0 ? "Auto, now \(zoomName(show.zoomNow))" : zoomName(show.zoom))
+        }
+        .accessibilityLabel("Zoom")
     }
 
     private var batteryIcon: String {
@@ -121,18 +175,48 @@ struct ShowView: View {
     @ViewBuilder private var middle: some View {
         switch show.phase {
         case .countdown: CountRing(count: show.count, from: max(show.countdown, show.count, 1))
-        case .idle: lockup
-        default: Color.clear
+        case .idle:
+            if show.aiming { Color.clear.allowsHitTesting(false) } else { chooser }
+        default: Color.clear.allowsHitTesting(false)
         }
     }
 
-    private var lockup: some View {
+    /// Before a show: what the app is, and which way the camera will face.
+    private var chooser: some View {
+        // On its side the phone is wide and low: the name sits beside
+        // the modes, without its second line when that would not fit.
+        // Upright it sits above them.
+        ViewThatFits {
+            HStack(spacing: 22) { lockup(full: true).fixedSize(); modes }
+            HStack(spacing: 18) { lockup(full: false).fixedSize(); modes }
+            VStack(spacing: 18) { lockup(full: true); modes }
+        }
+    }
+
+    private var modes: some View {
+        VStack(spacing: Brand.gap) {
+            HStack(spacing: Brand.gap) {
+                ForEach(Mode.built, id: \.self) { mode in
+                    ModeCard(mode: mode, on: Mode.ready(show.mode) == mode) { show.choose(mode) }
+                }
+            }
+            if Mode.ready(show.mode).aims {
+                BigButton(title: "Aim at the stage", icon: "scope", kind: .quiet, height: 44) { Task { await show.aim() } }
+                    .frame(width: ModeCard.width * 2 + Brand.gap)
+            }
+        }
+        .fixedSize()
+    }
+
+    private func lockup(full: Bool) -> some View {
         HStack(spacing: 14) {
             Image("Logo").resizable().scaledToFit().frame(width: 64, height: 64).clipShape(Circle())
             VStack(alignment: .leading, spacing: 2) {
                 Text("Comedy Cam").font(Brand.poster(36)).textCase(.uppercase).kerning(0.8)
                     .foregroundStyle(Brand.cream)
-                Text(Mode.ready(show.mode).promise).font(.subheadline).foregroundStyle(Brand.muted)
+                if full {
+                    Text(Mode.ready(show.mode).promise).font(.subheadline).foregroundStyle(Brand.muted)
+                }
             }
             .lineLimit(1).minimumScaleFactor(0.6)
         }
@@ -145,13 +229,14 @@ struct ShowView: View {
         HStack(spacing: 10) {
             if !show.note.isEmpty {
                 NoteBanner(text: show.note)
-            } else if show.active {
+            } else if show.active || show.aiming {
                 StatusPill(text: status.text, tone: status.tone)
             } else if !show.word.isEmpty {
                 StatusPill(text: show.word, tone: .good)
             } else {
                 Text(Mode.ready(show.mode).hint)
-                    .font(.subheadline).foregroundStyle(Brand.muted).lineLimit(1).minimumScaleFactor(0.7)
+                    .font(.subheadline).foregroundStyle(Brand.muted).lineLimit(3).minimumScaleFactor(0.8)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
             if show.active, !show.showTitle.isEmpty {
@@ -264,6 +349,8 @@ struct SettingsView: View {
     @EnvironmentObject private var show: Show
     @EnvironmentObject private var diary: Diary
     @Environment(\.dismiss) private var dismiss
+    @AppStorage("keepEach") private var keepEach = 4
+    @AppStorage("steadyEvery") private var steadyEvery = 20
 
     var body: some View {
         NavigationStack {
@@ -282,7 +369,14 @@ struct SettingsView: View {
                         }
                     }
                 } header: { Text("Listening and framing") } footer: {
-                    Text("Automatic learns the room for two minutes and keeps adjusting, so a cold first half and a loud second half both give photos. Automatic zoom looks at the crowd for 12 seconds at the start and after each pause.")
+                    Text("Automatic learns the room for two minutes and keeps adjusting, so a cold first half and a loud second half both give photos. Automatic zoom in crowd mode looks at the crowd for 12 seconds at the start and after each pause; in comedian mode it follows the performer all through the show. Each mode keeps its own zoom.")
+                }
+                Section {
+                    Stepper("Keep \(keepEach) close and \(keepEach) wide of each", value: $keepEach, in: 2...10)
+                    Stepper(steadyEvery == 0 ? "Only on laughs and act-outs" : "Also a photo every \(steadyEvery) s",
+                            value: $steadyEvery, in: 0...120, step: 5)
+                } header: { Text("Comedian mode") } footer: {
+                    Text("The phone stands upright at the back of the room. Aim at the stage and tap where the comedian stands. Photos are taken when the crowd laughs, on a big gesture and in between; of each performer the best close and the best wide pictures are kept, from different moments. Performers are told apart by what they wear, and named comedian-01, comedian-02 in the order they first appear.")
                 }
                 Section {
                     Stepper(show.countdown == 0 ? "No wait" : "Wait at most \(show.countdown) s",
@@ -337,19 +431,20 @@ struct SettingsView: View {
 
 /// The live picture. Switched off while the screen is dark.
 struct CameraPreview: UIViewRepresentable {
-    let session: AVCaptureSession
+    let camera: Camera
     let live: Bool
 
     func makeUIView(context: Context) -> PreviewView {
         let view = PreviewView()
-        view.layer.session = session
+        view.layer.session = camera.session
         view.layer.videoGravity = .resizeAspect
+        camera.preview = view.layer
         return view
     }
 
     func updateUIView(_ view: PreviewView, context: Context) {
         view.layer.connection?.isEnabled = live
-        view.follow(session)
+        view.follow(camera.session)
     }
 
     final class PreviewView: UIView {
@@ -376,5 +471,35 @@ struct CameraPreview: UIViewRepresentable {
             guard let connection = layer.connection, connection.isVideoRotationAngleSupported(angle) else { return }
             connection.videoRotationAngle = angle
         }
+    }
+}
+
+/// Drawn over the live picture in a mode that follows its subject: a frame
+/// round the person the camera follows, and the place marked as the stage.
+/// Both come in screen points.
+struct SightMarks: View {
+    let box: CGRect?
+    let mark: CGPoint?
+
+    var body: some View {
+        GeometryReader { _ in
+            ZStack(alignment: .topLeading) {
+                Color.clear
+                if let box {
+                    RoundedRectangle(cornerRadius: Brand.tileRadius, style: .continuous)
+                        .strokeBorder(Brand.yellow, lineWidth: 2)
+                        .frame(width: box.width, height: box.height)
+                        .offset(x: box.minX, y: box.minY)
+                }
+                if let mark {
+                    Image(systemName: "scope").font(.title2.weight(.semibold)).foregroundStyle(Brand.cream)
+                        .shadow(color: Brand.ink, radius: 2)
+                        .position(mark)
+                }
+            }
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }

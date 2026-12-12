@@ -4,8 +4,10 @@ import Testing
 
 @Suite struct ModeTests {
     @Test func onlyBuiltModesRun() {
-        #expect(Mode.built == [.crowd])
-        #expect(Mode.ready(.comedian) == .crowd)
+        #expect(Mode.built == [.crowd, .comedian])
+        #expect(Mode.ready(.comedian) == .comedian)
+        #expect(Mode.crowd.key("zoom") == "zoom")
+        #expect(Mode.comedian.key("zoom") == "zoom_comedian")
         #expect(Mode.ready(.crowd) == .crowd)
     }
 

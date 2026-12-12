@@ -92,10 +92,10 @@ enum Tour {
 
 /// Shows one screen after the other and takes a picture of each.
 struct TourView: View {
-    enum Stage { case show, settings, shows, review, photo }
+    enum Screen { case show, settings, shows, review, photo }
     @EnvironmentObject private var show: Show
     @EnvironmentObject private var store: ShowStore
-    @State private var stage = Stage.show
+    @State private var stage = Screen.show
 
     var body: some View {
         Group {
@@ -154,7 +154,45 @@ struct TourView: View {
         Tour.shoot("11-note")
         show.note = ""
 
-        for (name, next) in [("settings", Stage.settings), ("shows", .shows), ("review", .review), ("photo", .photo)] {
+        // Comedian mode, on its side and upright. The setting is put back.
+        let usual = show.mode
+        show.mode = .comedian
+        await pause(2)
+        Tour.shoot("12-comedian-idle-wide")
+        show.aiming = true
+        show.subjectBox = CGRect(x: 330, y: 70, width: 110, height: 230)
+        show.stageMark = CGPoint(x: 385, y: 110)
+        await pause()
+        Tour.shoot("13-comedian-aiming-wide")
+        show.stage = Stage(x: 0.5, y: 0.3, zoom: 1); show.stageWord = "Comedian 1"
+        await pause()
+        Tour.shoot("14-comedian-marked-wide")
+        show.aiming = false; show.stage = nil; show.subjectBox = nil; show.stageMark = nil; show.stageWord = ""
+        Turning.allow(.portrait)
+        await pause(2.5)
+        Tour.shoot("15-comedian-idle-tall")
+        show.aiming = true
+        show.subjectBox = CGRect(x: 120, y: 250, width: 130, height: 330)
+        show.stageMark = CGPoint(x: 185, y: 300)
+        await pause()
+        Tour.shoot("16-comedian-aiming-tall")
+        show.aiming = false; show.subjectBox = nil; show.stageMark = nil
+        show.phase = .running; show.showTitle = "Comedy Brew"; show.laughs = 12; show.kept = 9; show.battery = 0.71
+        show.stageWord = "Comedian 2"; show.level = 0.3; show.line = 0.55
+        await pause()
+        Tour.shoot("17-comedian-running-tall")
+        show.onStage = false; show.stageWord = "Stage empty"
+        await pause()
+        Tour.shoot("18-comedian-stage-empty-tall")
+        show.onStage = true; show.stageWord = ""; show.phase = .paused
+        await pause()
+        Tour.shoot("19-comedian-paused-tall")
+        show.phase = .idle; show.showTitle = ""
+        show.mode = usual
+        Turning.allow(.landscape)
+        await pause(2)
+
+        for (name, next) in [("settings", Screen.settings), ("shows", .shows), ("review", .review), ("photo", .photo)] {
             stage = next
             Turning.allow(.landscape)
             await pause(2.5)

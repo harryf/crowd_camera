@@ -73,16 +73,18 @@ The show screen uses fixed sizes because it has to fit one small sideways screen
 | `CountRing` | The count before a show | Sizes itself to the room it gets |
 | `EmptyState` | A screen with nothing on it yet | Icon, heading, one sentence |
 | `.card()` | A panel that groups what belongs together | |
+| `ModeCard` | Crowd or Comedian, before a show | The chosen one is yellow. Both always shown, side by side |
+| `SightMarks` | Over the live picture in comedian mode: a yellow frame round the person followed, a scope where the stage was marked | Never takes a tap |
 | `Press` | Buttons give a little when pressed | No haptics |
 
 ## The show screen
 
-Sideways only. Three fixed bands and a middle that takes what is left.
+Sideways only in crowd mode; in comedian mode the phone may stand upright, and the same bands stack the same way. Three fixed bands and a middle that takes what is left.
 
 | Band | Height | Holds |
 |---|---|---|
-| Top | 44 | Left: laughs, photos, battery, heat. Right: photo by hand, shows, settings |
-| Middle | the rest | Idle: logo and name. Count: the ring. Show: the bare picture |
+| Top | 44 | Left: laughs, photos, battery, heat (upright the laugh count gives way); while aiming, the zoom. Right: photo by hand, stop aiming, shows, settings |
+| Middle | the rest | Idle: logo, name and the two modes, with "Aim at the stage" under them in comedian mode. Count: the ring. Aiming and show: the bare picture |
 | Status | 34 or more | Status pill left, the show's name right. Idle: a hint, or how the last show ended |
 | Meter | 14 | Room level against the red line. Kept in place and hidden when not listening |
 | Buttons | 56 | Start, Pause or Resume, Stop. Always three, always in the same place |
@@ -91,7 +93,12 @@ Status colours: green dot listening, yellow a laugh, amber any kind of waiting (
 
 Before this layout the count was a 150 pt number in a stack with springs; on a 375 pt high screen it pushed the top bar and the buttons off the edges.
 
+Idle, the name sits beside the modes when the phone is on its side (without its second line if that would not fit) and above them when it is upright. The hint under them may run to three lines.
+
 ![Idle](docs/design/01-idle.png)
+![Comedian mode, idle](docs/design/12-comedian-idle-wide.png)
+![Comedian mode, upright](docs/design/15-comedian-idle-tall.png)
+![Comedian mode, running](docs/design/17-comedian-running-tall.png)
 ![Count](docs/design/03-countdown.png)
 ![Listening](docs/design/06-listening.png)
 ![Laugh](docs/design/07-laugh.png)

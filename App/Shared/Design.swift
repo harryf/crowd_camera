@@ -228,3 +228,38 @@ extension ShowRecord {
         return day
     }
 }
+
+/// One of the ways the camera can face, on the screen before a show.
+struct ModeCard: View {
+    static let width: CGFloat = 150
+    let mode: Mode
+    let on: Bool
+    let action: () -> Void
+
+    private var icon: String {
+        switch mode {
+        case .crowd: return "person.3.fill"
+        case .comedian: return "music.mic"
+        }
+    }
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Image(systemName: icon).font(.body.weight(.bold))
+                Text(mode.title).font(Brand.poster(20)).textCase(.uppercase).kerning(0.5).lineLimit(1)
+            }
+            .foregroundStyle(on ? Brand.ink : Brand.cream)
+            .frame(width: Self.width, height: 52)
+            .background(on ? Brand.yellow : Brand.panel,
+                        in: RoundedRectangle(cornerRadius: Brand.buttonRadius, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: Brand.buttonRadius, style: .continuous)
+                    .strokeBorder(on ? Color.clear : Brand.faint, lineWidth: 1)
+            }
+        }
+        .buttonStyle(Press())
+        .accessibilityLabel("\(mode.title) mode")
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+}

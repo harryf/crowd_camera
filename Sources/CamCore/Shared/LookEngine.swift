@@ -66,7 +66,10 @@ public enum LookEngine {
 
     /// Applies a look. `image` is upright; face boxes are 0 to 1, top left origin.
     /// `tilt`: how crooked the phone stood; taken out when the look crops.
-    public static func render(_ image: CIImage, faces: [FaceBox], iso: Double?, look: Look, tilt: Double? = nil) -> CIImage {
+    /// `frame`: where to cut, for a photo that knows it (comedian mode);
+    /// without one the cut is worked out from the faces.
+    public static func render(_ image: CIImage, faces: [FaceBox], iso: Double?, look: Look, tilt: Double? = nil,
+                              frame: Frame? = nil) -> CIImage {
         var image = image, faces = faces
         let lean = look.crop ? Level.fix(tilt) : 0
         if lean != 0 {
@@ -74,7 +77,7 @@ public enum LookEngine {
             image = straighten(image, degrees: lean)
         }
         var out = image
-        if look.crop, let cut = cropRect(faces: faces) {
+        if look.crop, let cut = frame?.rect ?? cropRect(faces: faces) {
             let e = image.extent
             let rect = CGRect(x: e.minX + cut.minX * e.width, y: e.minY + (1 - cut.maxY) * e.height,
                               width: cut.width * e.width, height: cut.height * e.height).integral
@@ -147,7 +150,7 @@ public enum LookEngine {
         let before = (CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]) ?? [:]
         let exif = before[kCGImagePropertyExifDictionary] as? [CFString: Any]
         let iso = (exif?[kCGImagePropertyExifISOSpeedRatings] as? [Double])?.first
-        image = render(image, faces: photo.faces, iso: iso, look: show.look(for: photo), tilt: photo.tilt)
+        image = render(image, faces: photo.faces, iso: iso, look: show.look(for: photo), tilt: photo.tilt, frame: photo.frame)
         if let longEdge, max(image.extent.width, image.extent.height) > longEdge {
             let scale = longEdge / max(image.extent.width, image.extent.height)
             image = image.applyingFilter("CILanczosScaleTransform", parameters: [kCIInputScaleKey: scale])
@@ -189,6 +192,9 @@ public enum LookEngine {
         if photo.laughing > 0 { words.append("laughing") }
         if photo.laughing >= 3 { words.append("big laugh") }
         if photo.byHand { words.append("by hand") }
+        if show.kind == .comedian { words.append(Roster.label(photo.who)) }
+        if let cut = photo.cut { words.append(cut.rawValue) }
+        if let cue = photo.cue, cue != .hand { words.append(cue.rawValue) }
         if let position = photo.position { words.append("position \(position)") }
         if let place = show.place, !place.isEmpty { words.append(place) }
         if let title = show.title, !title.isEmpty { words.append(title) }
@@ -202,7 +208,11 @@ public enum LookEngine {
         if let title = show.title, !title.isEmpty { parts.append(title) }
         if let place = show.place, !place.isEmpty { parts.append(place) }
         parts.append(time.string(from: photo.taken))
-        if !photo.byHand { parts.append("laugh \(photo.laugh), \(photo.laughing) laughing, score \(String(format: "%.2f", photo.score))") }
+        if show.kind == .comedian {
+            parts.append(([Roster.label(photo.who)] + (photo.cut.map { [$0.rawValue] } ?? [])).joined(separator: " "))
+        } else if !photo.byHand {
+            parts.append("laugh \(photo.laugh), \(photo.laughing) laughing, score \(String(format: "%.2f", photo.score))")
+        }
         return parts.joined(separator: ", ")
     }
 }

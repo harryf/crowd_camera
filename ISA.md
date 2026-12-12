@@ -1,12 +1,12 @@
 ---
 phase: climbing
-progress: 58/98
+progress: 66/111
 task: iPhone app photographing comedy shows: the laughing audience (built), the comedian (next)
 slug: crowd-camera
 project: crowd-camera
 started: 2026-12-11T11:45:00+01:00
 updated: 2026-12-12T11:45:00+01:00
-iteration: 8
+iteration: 9
 ---
 
 ## Problem
@@ -137,6 +137,20 @@ Round 6 (11 Dec, evening), Harry: "If a show folder is created but contains no i
 - [x] C90: Crowd mode does what it did in 0.6.0. Probe: the 83 earlier tests, the self-test on the phone, tour pictures.
 - [ ] C92: Under the icon on Harry's home screen the label reads "IYF Cam" in full. Probe: Harry's eyes.
 - [ ] C91: Harry likes the new icon (camera face, flash, viewfinder, logo as lens under glass) on his home screen. Probe: Harry's eyes.
+- [x] C93: The first screen offers Crowd and Comedian and says where the phone goes for the chosen one. Probe: tour pictures on the phone, on its side and upright.
+- [x] C94: Comedian logic lives in `CamCore/Comedian` and `App/Comedian`; `Show` asks the director and has no test of the mode. Probe: rg.
+- [x] C95: With no mark the performer is found in frames of a real set, not the front row. Probe: `camlab stage` on frames of the 28 Nov set.
+- [x] C96: Close and wide cuts are 4 to 5 upright, round the face and round the body, inside the photo. Probe: tests; cuts read by eye.
+- [x] C97: Performers get numbers by what they wear, and one who returns gets the old number. Probe: tests with made-up shirts.
+- [x] C98: Each performer keeps the best N close and N wide photos, from different moments; a photo by hand stays. Probe: tests.
+- [x] C99: Comedian mode runs on the phone, looks at the stage about three times a second and does not stall the screen. Probe: `scripts/selftest.sh comedian`.
+- [x] C100: Crowd mode does what it did in 0.7.0. Probe: the 87 earlier tests, the self-test.
+- [ ] C101: On the phone the yellow frame sits on the performer and the scope where the stage was tapped, upright and on its side. Probe: Harry's eyes.
+- [ ] C102: The automatic zoom fills the picture with the body, and from 7 m the long lens gives a close cut sharp enough to post. Probe: Harry's test at home, then a stage.
+- [ ] C103: Photos come on a big gesture and every 20 s; the close and wide cuts look right in the review; files are named who, when, cut. Probe: Harry's test.
+- [ ] C104: Two people in different clothes get two numbers; the first one coming back gets theirs again. Probe: Harry's test.
+- [ ] C105: No photos with the stage empty or music playing. Probe: Harry's test.
+- [ ] C106: Under stage light the face is exposed right and 1/120 s is not too dark for the long lens. Probe: a real show.
 - [x] A6: A mode that is not built can be neither chosen nor started. Probe: `Mode.ready` test; rg for a mode picker in `App/`.
 - [x] A4: Anti: the app only reads the calendar. It never writes, changes or deletes an event. Probe: rg for writes on the event store.
 - [x] A5: Anti: a folder that holds photos is never deleted without Harry confirming. Probe: read of every `store.delete` call.
@@ -191,6 +205,12 @@ Round 6 (11 Dec, evening), Harry: "If a show folder is created but contains no i
 - 12 Dec 2026: the app becomes Comedy Cam with two modes (Harry). The bundle id stays `ch.inyourfacecomedy.crowdcamera` so the app on the phone keeps its shows and settings, and free signing does not spend a new app id. The repo and folder keep the old name until Harry says otherwise: a repo rename moves the public page's address. Older entries below now say Comedy Cam, CamCore and camlab where they said Crowd Camera, CrowdCore and crowdlab on the day.
 - 12 Dec 2026: the seam between show and mode is one protocol with three questions (frame, judge, choose). The laugh trigger stays shared because the plan has comedian mode shoot on laughs too. Nothing more is abstracted until Harry's ideas for comedian mode are in. No mode picker is shown while only one mode is built.
 - 12 Dec 2026: the home screen label is "IYF Cam" (Harry's choice from four). "Comedy Cam" showed as "ComedyC…" on his zoomed display. The name inside the app, in photo keywords and in the Photos folder stays Comedy Cam.
+- 12 Dec 2026, comedian mode (Harry's brief: upright or sideways, great pictures comedians would post, act-outs, laughs, full face, three close and three wide per comedian, names from the timer later, works without it). Upright by default, sideways allowed. Close and wide are two cuts of one photo: no lens change mid set, at the price of a soft close cut from far away. At 7 m the 1x lens is useless (my sum: a body is under a fifth of the height), so the zoom follows the body up to the longest lens. I proposed a lens test first; Harry said no, he tests at home in daylight, so the mode was built whole.
+- 12 Dec 2026: triggers are the shared laugh, a gesture cue from the body pose, and a photo every 20 s. The last one exists because a quiet room (and a home test) gives no laughs. A look back before the laugh is not built: stills cannot be had from the past, and video frames are too small.
+- 12 Dec 2026: the performer is the person nearest the tap, and a person whose face is seen goes first. Found on frames of a real set, where the middle of the picture was a head in the front row. Without a tap the highest person wins.
+- 12 Dec 2026: Harry allowed telling performers apart by any signal. Clothing colour over the chest was chosen: it works on a small far body, needs no face, and says nothing about who somebody is. Known weakness: two black shirts.
+- 12 Dec 2026: the director protocol grew (ready, watch, weed, a zoom and a stage it is told) and a burst's verdict is now a list of keepers, so `Show` no longer knows about faces. The zoom setting is stored per mode.
+- 12 Dec 2026, order agreed with Harry: first without the Stage Timer, the 15 Pro Max first, the 18 Pro later.
 
 ## Verification
 
@@ -238,6 +258,13 @@ Round 6 (11 Dec, evening), Harry: "If a show folder is created but contains no i
 - C90: the 83 earlier tests pass unchanged but for names; `scripts/selftest.sh` on 0.7.0: Stop in 9 ms, longest stall 180 ms, motion readings came; `scripts/tour.sh` 19 pictures, idle read. xcodebuild BUILD SUCCEEDED with no warning from our code.
 - A6 (second half): no screen offers a mode; `Show.start` runs `Mode.ready(mode)`.
 - C91: preview read by eye at 1024 and 180 px (`lab-out/icon-preview.png`); not seen on the home screen.
+- C93: `scripts/tour.sh` 12 Dec on 0.8.0, 28 pictures; 01, 12 and 15 read: both modes shown, the chosen one yellow, the hint names the place, three buttons in place. A first try put the name above the modes on a sideways phone and pushed the top bar off the screen; fixed and read again.
+- C94: rg for `mode ==` and for Seats, FaceScorer, StageShot, Roster in `App/Shared/Show.swift` finds nothing.
+- C95: 14 frames cut from the 28 Nov set video (1080 by 1920): unmarked and before the face rule, all picked the head in the front row; with it, a person with a face in 10 of 14. Read by eye: three of those ten (the comedian, cuts right) and one of the other four (the front row again, the comedian had turned away).
+- C96 to C98: `scripts/test.sh` 12 Dec, 113 tests in 23 suites passed, 26 of them new.
+- C99: `scripts/selftest.sh comedian`: "8 looks, Stage empty, zoom 1.0" in about 3 s, longest stall 26 ms, Stop after 12 ms, no stall after it.
+- C100: the earlier tests pass; `scripts/selftest.sh`: Stop after 11 ms, longest stall 190 ms; xcodebuild BUILD SUCCEEDED with no warning from our code.
+- C101 to C106: not seen. The tour shows no live picture and the phone lay on a desk.
 
 ## Remaining Work
 

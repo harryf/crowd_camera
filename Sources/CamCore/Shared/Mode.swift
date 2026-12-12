@@ -6,7 +6,7 @@ import Foundation
 public enum Mode: String, Codable, CaseIterable, Sendable {
     /// The audience: laughing faces, two or more together.
     case crowd
-    /// The comedian on stage. Not built yet.
+    /// The comedian on stage.
     case comedian
 
     public var title: String {
@@ -27,8 +27,8 @@ public enum Mode: String, Codable, CaseIterable, Sendable {
     /// Where the phone goes, said before Start.
     public var hint: String {
         switch self {
-        case .crowd: return "Stand the phone on its side, facing the crowd. Then Start."
-        case .comedian: return "Stand the phone facing the stage. Then Start."
+        case .crowd: return "Phone on its side by the stage, facing the crowd. Then Start."
+        case .comedian: return "Phone upright at the back of the room, facing the stage. Aim, tap the stage, then Start."
         }
     }
 
@@ -52,8 +52,20 @@ public enum Mode: String, Codable, CaseIterable, Sendable {
     /// a folder. Crowd shows keep the plain name they always had.
     public var folderTail: String { self == .crowd ? "" : "_\(rawValue)" }
 
+    /// Said while the camera looks for its subject.
+    public var finding: String { self == .crowd ? "Finding the crowd" : "Finding the comedian" }
+
+    /// The stage is marked with a tap before the show.
+    public var aims: Bool { self == .comedian }
+
+    /// The phone may stand upright. Crowd photos are always on their side.
+    public var upright: Bool { self == .comedian }
+
+    /// Where this mode keeps a setting of its own.
+    public func key(_ name: String) -> String { name + folderTail }
+
     /// A mode can be chosen once it has a director in the app.
-    public var built: Bool { self == .crowd }
+    public var built: Bool { true }
 
     public static var built: [Mode] { allCases.filter(\.built) }
 

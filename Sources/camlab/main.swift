@@ -189,6 +189,54 @@ func replay(_ args: [String]) throws {
     print("\(files.count) files, \(Int(seconds / 60)) min: \(total) laughs, \(total - totalBlocked) with the music gate (\(totalBlocked) held back, about \(totalLate) of them after the first two minutes); music or its tail for \(Int(musicSeconds)) s")
 }
 
+/// Comedian mode on photos of a stage: who is found, what the photo is worth
+/// as a close and as a wide picture, and with --out the two cuts as files.
+func stage(_ args: [String]) throws {
+    let out = value("--out", in: args)
+    let paths = args.enumerated().filter {
+        !$0.element.hasPrefix("--") && ($0.offset == 0 || !["--out", "--mark"].contains(args[$0.offset - 1]))
+    }.map(\.element)
+    guard !paths.isEmpty else { throw LabError.usage("stage <image>... [--out <folder>] [--mark x,y]") }
+    // The place a tap would mark, 0 to 1 from the top left.
+    var mark = Stage.middle
+    if let given = value("--mark", in: args)?.split(separator: ",").compactMap({ Double($0) }), given.count == 2 {
+        mark = Stage(x: given[0], y: given[1], zoom: 1)
+    }
+    if let out { try FileManager.default.createDirectory(atPath: out, withIntermediateDirectories: true) }
+    func two(_ x: Double) -> String { "\((x * 100).rounded() / 100)" }
+    for path in paths {
+        let url = URL(fileURLWithPath: path)
+        let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true,
+                                        kCGImageSourceCreateThumbnailWithTransform: true,
+                                        kCGImageSourceThumbnailMaxPixelSize: 6000]
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else {
+            print("\(url.lastPathComponent): cannot read"); continue
+        }
+        let started = Date()
+        let shot = try StageScorer.score(image, mark: mark)
+        let ms = Int(Date().timeIntervalSince(started) * 1000)
+        let name = url.deletingPathExtension().lastPathComponent
+        print("\(name)  \(image.width)x\(image.height)  body \(shot.body == nil ? "no" : "yes")  face \(shot.face == nil ? "no" : "yes")  quality \(two(shot.faceQuality))  turned \(two(shot.turned))  mouth \(two(shot.mouthOpen))  energy \(two(shot.energy))  close \(two(shot.closeScore)) (\(Int(shot.closePixels)) px)  wide \(two(shot.wideScore))\(shot.whole ? "" : " cut off")  (\(ms) ms)")
+        guard let out else { continue }
+        let whole = CIImage(cgImage: image)
+        if let body = shot.body, let wear = Wear.read(whole, body: body, context: LookEngine.context) {
+            print("    wear " + wear.bins.map { "\(Int(($0 * 100).rounded()))" }.joined(separator: " "))
+        }
+        for cut in Cut.allCases {
+            guard let frame = shot.frame(cut) else { continue }
+            let e = whole.extent
+            let rect = CGRect(x: frame.minX * e.width, y: (1 - frame.maxY) * e.height,
+                              width: frame.width * e.width, height: frame.height * e.height).integral
+            guard let cg = LookEngine.context.createCGImage(whole.cropped(to: rect), from: rect) else { continue }
+            let file = URL(fileURLWithPath: out).appendingPathComponent("\(name)_\(cut.rawValue).jpg")
+            guard let destination = CGImageDestinationCreateWithURL(file as CFURL, "public.jpeg" as CFString, 1, nil) else { continue }
+            CGImageDestinationAddImage(destination, cg, [kCGImageDestinationLossyCompressionQuality: 0.85] as CFDictionary)
+            CGImageDestinationFinalize(destination)
+        }
+    }
+}
+
 enum LabError: Error { case usage(String) }
 
 let arguments = Array(CommandLine.arguments.dropFirst())
@@ -199,7 +247,8 @@ do {
     case "look": try look(Array(arguments.dropFirst()))
     case "auto": try auto(Array(arguments.dropFirst()))
     case "replay": try replay(Array(arguments.dropFirst()))
-    default: throw LabError.usage("listen <audio> | replay <csv>... | auto <csv> | faces <image>... | look <photo> --out <file>")
+    case "stage": try stage(Array(arguments.dropFirst()))
+    default: throw LabError.usage("listen <audio> | replay <csv>... | auto <csv> | faces <image>... | look <photo> --out <file> | stage <image>... [--out <folder>] [--mark x,y]")
     }
 } catch LabError.usage(let text) {
     FileHandle.standardError.write("usage: camlab \(text)\n".data(using: .utf8)!)

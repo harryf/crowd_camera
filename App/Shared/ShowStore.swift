@@ -165,7 +165,8 @@ enum Finisher {
             kCGImageSourceThumbnailMaxPixelSize: side * 2,
         ]
         guard let small = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
-        let finished = LookEngine.render(CIImage(cgImage: small), faces: photo.faces, iso: nil, look: look, tilt: photo.tilt)
+        let finished = LookEngine.render(CIImage(cgImage: small), faces: photo.faces, iso: nil, look: look, tilt: photo.tilt,
+                                         frame: photo.frame)
         guard let cg = LookEngine.context.createCGImage(finished, from: finished.extent) else { return nil }
         return UIImage(cgImage: cg)
     }

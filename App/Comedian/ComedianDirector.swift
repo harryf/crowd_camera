@@ -1,0 +1,228 @@
+import CoreImage
+import Foundation
+import Vision
+
+/// Comedian mode: the camera faces the stage. It follows whoever stands at
+/// the marked place, zooms until the body fills the picture, asks for
+/// photos on an act-out and now and then in between, and keeps of every
+/// performer the best close and the best wide pictures. Performers are
+/// told apart by what they wear, inside one show only.
+@MainActor
+final class ComedianDirector: Director {
+    let mode = Mode.comedian
+    /// Hands move fast in an act-out.
+    let shutter: Int32 = 120
+    var zoom = 1.0 { didSet { aim.set(stage, zoom); sizes = [] } }
+    var stage = Stage.middle { didSet { aim.set(stage, zoom) } }
+    private(set) var ready = false
+
+    private var acts = Acts()
+    /// Added to the acts' numbers when a show is carried on.
+    private var before = 0
+    private var gesture = GestureCue()
+    private let aim = Aim()
+    private var tell: (@MainActor (Sight) -> Void)?
+    private weak var camera: Camera?
+    private let began = Date()
+    private var lastSeen = -100.0
+    private var lastShot = 0.0
+    private var lastFit = 0.0
+    private var pointed: (at: CGPoint, time: Double)?
+    /// Body heights since the last zoom, newest last.
+    private var sizes: [Double] = []
+
+    /// A burst under this score in both cuts leaves nothing. First guess.
+    private let floor = 0.15
+
+    private var each: Int { max(1, UserDefaults.standard.object(forKey: "keepEach") as? Int ?? 4) }
+    private var steadyEvery: Double { Double(UserDefaults.standard.object(forKey: "steadyEvery") as? Int ?? 20) }
+
+    var people: Int { acts.count }
+    private var who: Int? { acts.current.map { $0 + before } }
+    private var now: Double { Date().timeIntervalSince(began) }
+
+    func reset(after photos: [PhotoRecord]) {
+        // The people seen so far tonight stay known; a show carried on
+        // from an earlier Start counts on from its last performer.
+        if acts.count == 0 { before = photos.compactMap(\.who).max() ?? 0 }
+        gesture = GestureCue()
+        sizes = []
+    }
+
+    func watch(with camera: Camera, tell: @escaping @MainActor (Sight) -> Void) {
+        self.camera = camera
+        self.tell = tell
+        aim.set(stage, zoom)
+        let aim = self.aim
+        // Three looks a second at fifteen frames a second.
+        camera.watch(every: 5) { [weak self] pixels, orientation in
+            let mark = aim.get()
+            let glimpse = StageEye.look(pixels, orientation, stage: mark.stage, zoom: mark.zoom)
+            Task { @MainActor in self?.saw(glimpse) }
+        }
+    }
+
+    func unwatch(_ camera: Camera) {
+        camera.unwatch()
+        tell = nil
+        ready = false
+    }
+
+    private func saw(_ glimpse: Glimpse) {
+        guard let tell else { return }
+        let time = now
+        var sight = Sight()
+        if let body = glimpse.body {
+            lastSeen = time
+            if let wear = glimpse.wear { acts.feed(time: time, wear: wear) }
+            sizes.append(Double(body.height))
+            if sizes.count > 12 { sizes.removeFirst(sizes.count - 12) }
+            follow(body, time: time)
+            sight.box = body
+        } else {
+            acts.feed(time: time, wear: nil)
+        }
+        ready = time - lastSeen < 1.5
+        if glimpse.body != nil, gesture.feed(time: time, energy: glimpse.energy) {
+            sight.cue = .gesture
+        } else if ready, steadyEvery > 0, time - lastShot >= steadyEvery {
+            sight.cue = .steady
+        }
+        if sight.cue != nil { lastShot = time }
+        // The body should fill the picture: say so when it is far off.
+        if sizes.count >= 6, time - lastFit >= 3 {
+            let fit = StageFraming.zoom(now: zoom, heights: sizes, most: Camera.zoomStops().last ?? 1)
+            if abs(fit / zoom - 1) > 0.25 {
+                sight.fit = fit
+                lastFit = time
+            }
+        }
+        sight.word = ready ? (who.map { "Comedian \($0)" } ?? "On stage") : "Stage empty"
+        tell(sight)
+    }
+
+    /// Focus and exposure go where the face is, so a bright spot on a dark
+    /// stage does not burn it out.
+    private func follow(_ body: CGRect, time: Double) {
+        let face = CGPoint(x: body.midX, y: body.minY + body.height * 0.12)
+        if let pointed {
+            let moved = hypot(face.x - pointed.at.x, face.y - pointed.at.y)
+            if time - pointed.time < 1 || (moved < 0.04 && time - pointed.time < 6) { return }
+        }
+        guard let camera, (0...1).contains(face.x), (0...1).contains(face.y) else { return }
+        pointed = (face, time)
+        camera.pointAt(Turn.native(face, angle: camera.angle))
+    }
+
+    /// The zoom follows the body all through the show (see `saw`), so the
+    /// start only waits a moment for a first look.
+    func frame(with camera: Camera) async -> (zoom: Double, faces: Int) {
+        try? await Task.sleep(for: .seconds(3))
+        return (zoom, sizes.isEmpty ? 0 : 1)
+    }
+
+    func judge(_ photo: Data) async -> Keeper {
+        let shot = await score([photo]).first ?? StageShot(body: nil, face: nil, width: 1, height: 1)
+        let cut: Cut? = shot.body == nil && shot.face == nil ? nil : (shot.closeScore >= shot.wideScore ? .close : .wide)
+        return keeper(0, shot, cut, cue: .hand)
+    }
+
+    func choose(from photos: [Data], have: [PhotoRecord], keep: Int, cue: Cue) async -> Verdict {
+        lastShot = now
+        let shots = await score(photos)
+        let person = who
+        // The cut this performer has fewer of goes first.
+        func has(_ cut: Cut) -> Int { have.filter { $0.who == person && $0.cut == cut }.count }
+        let order = Cut.allCases.sorted { has($0) < has($1) }
+        var picks: [Keeper] = []
+        for cut in order {
+            let free = shots.indices.filter { i in !picks.contains { $0.index == i } }
+            guard let best = free.max(by: { shots[$0].score(cut) < shots[$1].score(cut) }),
+                  shots[best].score(cut) >= floor else { continue }
+            picks.append(keeper(best, shots[best], cut, cue: cue))
+        }
+        func two(_ x: Double) -> Double { (x * 100).rounded() / 100 }
+        return Verdict(scores: shots.map { max($0.closeScore, $0.wideScore) }, picks: picks,
+                       log: ["cue": cue.rawValue, "who": person ?? 0, "like": two(acts.likeness),
+                             "close": shots.map { two($0.closeScore) }, "wide": shots.map { two($0.wideScore) },
+                             "energy": shots.map { two($0.energy) }, "face": shots.map { two($0.faceQuality) },
+                             "close_px": shots.map { Int($0.closePixels) }, "cuts": picks.map { $0.cut?.rawValue ?? "" }])
+    }
+
+    func weed(_ photos: [PhotoRecord], limit: Int) -> [String] {
+        Roster.over(photos, each: each, limit: limit)
+    }
+
+    private func keeper(_ index: Int, _ shot: StageShot, _ cut: Cut?, cue: Cue) -> Keeper {
+        let person = who
+        var keeper = Keeper(index: index, score: cut.map { shot.score($0) } ?? 0, who: person, cut: cut, cue: cue,
+                            prefix: Roster.label(person), suffix: cut?.rawValue)
+        if let face = shot.face {
+            keeper.faces = [FaceBox(x: face.minX, y: face.minY, w: face.width, h: face.height, worth: 1)]
+        }
+        if let cut, let frame = shot.frame(cut) { keeper.frame = Frame(frame) }
+        return keeper
+    }
+
+    /// Measures photos off the main thread.
+    private func score(_ photos: [Data]) async -> [StageShot] {
+        let stage = self.stage, zoom = self.zoom
+        return await Task.detached(priority: .utility) {
+            photos.map { data -> StageShot in
+                let size = Shot.size(data)
+                let blank = StageShot(body: nil, face: nil, width: size?.width ?? 1, height: size?.height ?? 1)
+                guard let image = Shot.small(data, side: 2000) else { return blank }
+                return (try? StageScorer.score(image, mark: stage, zoom: zoom, width: size?.width, height: size?.height)) ?? blank
+            }
+        }.value
+    }
+}
+
+/// The mark and the zoom, read from the camera's own thread.
+private final class Aim: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stage = Stage.middle
+    private var zoom = 1.0
+
+    func set(_ stage: Stage, _ zoom: Double) {
+        lock.lock(); self.stage = stage; self.zoom = zoom; lock.unlock()
+    }
+
+    func get() -> (stage: Stage, zoom: Double) {
+        lock.lock(); defer { lock.unlock() }
+        return (stage, zoom)
+    }
+}
+
+/// One look at the stage.
+struct Glimpse: Sendable {
+    /// The performer in the upright picture, 0 to 1, origin top left.
+    var body: CGRect?
+    var energy = 0.0
+    var wear: Wear?
+}
+
+/// Looks at a frame of the live picture: is somebody at the mark, how much
+/// is their body doing, what do they wear.
+enum StageEye {
+    static let context = CIContext(options: [.cacheIntermediates: false])
+
+    static func look(_ pixels: CVPixelBuffer, _ orientation: CGImagePropertyOrientation, stage: Stage, zoom: Double) -> Glimpse {
+        let humans = VNDetectHumanRectanglesRequest()
+        humans.upperBodyOnly = false
+        let poses = VNDetectHumanBodyPoseRequest()
+        let faces = VNDetectFaceRectanglesRequest()
+        try? VNImageRequestHandler(cvPixelBuffer: pixels, orientation: orientation).perform([humans, poses, faces])
+        func flip(_ box: CGRect) -> CGRect { CGRect(x: box.minX, y: 1 - box.maxY, width: box.width, height: box.height) }
+        let bodies = (humans.results ?? []).map { flip($0.boundingBox) }
+        let seen = (faces.results ?? []).map { flip($0.boundingBox) }
+        guard let index = stage.pick(bodies, faces: seen, at: zoom) else { return Glimpse() }
+        let body = bodies[index]
+        let w = Double(CVPixelBufferGetWidth(pixels)), h = Double(CVPixelBufferGetHeight(pixels))
+        let sideways = orientation == .right || orientation == .left
+        let aspect = sideways ? h / max(1, w) : w / max(1, h)
+        let energy = StageScorer.pose(poses.results ?? [], in: body, aspect: aspect)?.energy ?? 0
+        let wear = Wear.read(CIImage(cvPixelBuffer: pixels).oriented(orientation), body: body, context: context)
+        return Glimpse(body: body, energy: energy, wear: wear)
+    }
+}

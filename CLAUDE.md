@@ -1,6 +1,6 @@
 # Comedy Cam
 
-An iPhone app for IN YOUR FACE Comedy shows, called Crowd Camera until 12 December 2026. It has two modes. Crowd mode is built: the phone stands by the stage facing the crowd, hears laughter, shoots a burst per laugh and keeps the photos with the best laughing faces. After the show the photos get a look and are sent to the Mac in one go; a copy into a Photos album is optional. A show can take its name from a calendar event. The photos are for the website's moments and for Meta ads. Comedian mode (a second phone facing the stage) is named in the code and not built; Harry's ideas for it come next, and `PLAN.md` (local only) has the wider plan.
+An iPhone app for IN YOUR FACE Comedy shows, called Crowd Camera until 12 December 2026. It has two modes, chosen on the first screen. Crowd mode: the phone stands by the stage facing the crowd, hears laughter, shoots a burst per laugh and keeps the photos with the best laughing faces. Comedian mode (0.8.0, first version, untried on a stage): the phone stands upright at the back and faces the stage, follows whoever stands at the marked place, shoots on laughs, act-outs and in between, and keeps the best close and wide pictures of each performer. After the show the photos get a look and are sent to the Mac in one go; a copy into a Photos album is optional. A show can take its name from a calendar event. The photos are for the website's moments and for Meta ads. The Stage Timer link for real names is not built; `PLAN.md` (local only) has the wider plan.
 
 The GitHub repo is `harryf/comedy_cam` (renamed 12 December 2026). The folder on the Mac (`crowd_camera`) and the bundle id (`ch.inyourfacecomedy.crowdcamera`) still carry the old name. The bundle id stays so the app on the phone keeps its shows and settings.
 
@@ -25,6 +25,8 @@ Harry has no paid Apple developer account. The app is signed with his free Apple
 | `Sources/CamCore/Crowd/` | Logic of crowd mode: face scoring, burst picking, seats, zoom to the crowd |
 | `App/Shared/` | The iPhone side every mode uses: `Show` (the evening), `Director` (what a mode must answer), camera, microphone, storage, Photos, screens |
 | `App/Crowd/` | `CrowdDirector`: crowd mode's answers |
+| `Sources/CamCore/Comedian/` | Logic of comedian mode: the stage mark and who stands at it, body pose energy, close and wide scores and cuts, telling performers apart by clothing, the per performer allowance |
+| `App/Comedian/` | `ComedianDirector` and `StageEye`, which looks at the live picture three times a second |
 | `Sources/camlab/` | Mac command line lab that runs CamCore over real recordings and photos |
 | `Tests/CamCoreTests/` | Swift Testing tests; `heckle-1128.csv` is real readings from a set |
 | `ComedyCam.xcodeproj/` | Hand written project. `App/` and `Sources/CamCore/` are synchronized folders, subfolders included |
@@ -35,14 +37,15 @@ Harry has no paid Apple developer account. The app is signed with his free Apple
 ## Commands
 
 ```sh
-scripts/test.sh                                   # tests (87)
+scripts/test.sh                                   # tests (113)
 swift run camlab listen <audio> --csv out.csv   # laughs the phone would hear
 swift run camlab auto out.csv [--scale 0.6]     # replay the automatic level
 swift run camlab replay lab-out/corpus/*.csv --quiet   # automatic level and music gate over many recordings
 swift run camlab faces <photo>... --detail      # score photos
 swift run camlab look <photo> --out x.jpg       # finish a photo (crop, look, labels)
+swift run camlab stage <photo>... [--out dir] [--mark x,y]   # comedian mode: who is found, scores, the two cuts
 scripts/install.sh                                # build, sign, install on the plugged in iPhone
-scripts/selftest.sh                               # phone unlocked: start a show, stop at 4 s, print stop time and screen stalls
+scripts/selftest.sh [comedian]                    # phone unlocked: start a show, stop at 4 s, print stop time and screen stalls
 scripts/icon.sh <logo.png>                        # draw the app icon again from the round logo, 1000 px or more (ImageMagick)
 scripts/tour.sh [folder]                          # phone unlocked: a picture of every screen with made-up shows, copied to lab-out/tour
 
@@ -54,8 +57,10 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcodebuild \
 
 ## Rules for working here
 
-- Two modes, one show. `Show` runs the evening and knows nothing about faces or seats; what depends on the subject goes through the mode's `Director` (frame, judge, choose). A new mode gets `Sources/CamCore/<Mode>/` for logic, `App/<Mode>/` for its director, a case in `Directors.make` and `built` in `Mode`. Widen the `Director` protocol when a mode needs a new question answered; do not put `if mode ==` into `Show`.
-- A mode that is not built cannot be started (`Mode.ready`) and is not offered on any screen.
+- Two modes, one show. `Show` runs the evening and knows nothing about faces or seats; what depends on the subject goes through the mode's `Director` (ready, watch, frame, judge, choose, weed). A new mode gets `Sources/CamCore/<Mode>/` for logic, `App/<Mode>/` for its director, a case in `Directors.make` and `built` in `Mode`. Widen the `Director` protocol when a mode needs a new question answered; do not put `if mode ==` into `Show`.
+- A mode that is not built cannot be started (`Mode.ready`) and is not offered on any screen. Both are built now.
+- A setting that differs by mode is stored under `Mode.key` (the zoom is). Comedian mode's own settings are `keepEach` and `steadyEvery`.
+- Places in the picture are 0 to 1 with the origin top left of the upright picture. The sensor's picture lies on its side; `Turn` goes between the two, and only `Camera` talks to the preview layer. If the yellow frame is not on the person, look there first.
 - Put logic in `Sources/CamCore` and test it on the Mac. `App/` should only wire hardware and screens to it. A threshold is changed after a replay in the lab, not by feel.
 - `xcode-select` points at the command line tools on Harry's Mac. Set `DEVELOPER_DIR` for anything that needs Xcode (the scripts do). Do not run `sudo xcode-select`.
 - Plain `swift test` fails with the command line tools (no test framework on the path). Use `scripts/test.sh`.
@@ -70,7 +75,7 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcodebuild \
 - No Team ID, device id or email in the repo. `install.sh` reads the team from Xcode's settings; `Local.xcconfig` (ignored) can override.
 - The repo is public. `lab-out/` and audience photos stay out of it.
 - When an algorithm or a default changes, change `docs/index.html` in the same commit.
-- No face recognition and nothing stored about who a person is. People are told apart by seat position inside one show only.
+- No face recognition and nothing stored about who a person is. The audience is told apart by seat position inside one show only. Performers may be told apart by any signal (Harry, 12 Dec 2026); today that is clothing colour, inside one show only.
 - Ad spend and cost figures from the Meta readouts stay out of this repo and its page. Say which way a result points, not the money.
 - Nothing on the main thread may wait for the camera or the microphone (`queue.sync`, `setActive`): Stop has to answer at once.
 - Screens take colours, sizes and parts from `App/Shared/Design.swift` and write none of their own. A new one goes into `Brand` and `DESIGN.md` first.
@@ -89,6 +94,8 @@ I can run the tests, the lab, an iOS compile, an install and a launch (`xcrun de
 - Ad results: `bun script/meta-insights.ts --days 90` in `~/Code/personal/inyourfacecomedy` (read only) writes `script/meta-out/insights-<date>.json`; ad pictures are in `meta-ads/creative/bank/<set>/<id>-post.png`, their photos named in `meta-ads/bank/*.yml`.
 
 ## State on 12 December 2026
+
+Version 0.8.0 adds comedian mode, first version, and the choice of mode on the first screen. Harry will try it at home in daylight first, on the 15 Pro Max; the 18 Pro comes later. Logic tested on the Mac (113 tests), `camlab stage` run on frames of his 28 Nov set (finds him, not the front row), tour pictures read, self-test on the phone in both modes (three looks a second, Stop in 12 ms). Nothing of it has been seen with a person in front of the phone: `ISA.md` C101 to C106. Known gaps: no look back before a laugh, no act-out strips, no timer names, the wide cut and the close cut share one photo so a close cut from far away is soft, and the stage mark is forgotten when the phone is moved to a new place.
 
 Version 0.7.0 is the rename to Comedy Cam and the split into modes, with no change to what crowd mode does: module `CamCore`, lab `camlab`, project `ComedyCam.xcodeproj`, files sorted into `Shared` and `Crowd`, `Mode` and `Director` new, a show's `show.json` carries its mode (old shows read as crowd), photo keyword and caption come from the mode. New icon: the whole icon is a camera face with a flash, a viewfinder and the logo as the lens under glass. Self-test on the phone passed (Stop in 9 ms); the tour's pictures were read. Not seen: the icon on the home screen, Harry's verdict on it (`ISA.md` C91).
 

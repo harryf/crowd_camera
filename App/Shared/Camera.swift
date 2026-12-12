@@ -28,6 +28,17 @@ final class Camera: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputSampl
     private var seen: [CGRect] = []
     private var frameCount = 0
 
+    // A mode that follows its subject looks at frames all through the show.
+    /// Touched on frameQueue only.
+    private var onFrame: (@Sendable (CVPixelBuffer, CGImagePropertyOrientation) -> Void)?
+    private var every = 5
+    /// Touched on `queue` only.
+    private var watching = false
+
+    /// The live picture on the screen, for turning taps into places in the
+    /// picture and back. Main thread only.
+    weak var preview: AVCaptureVideoPreviewLayer?
+
     private static func backCamera() -> AVCaptureDevice? {
         for type in [AVCaptureDevice.DeviceType.builtInTripleCamera, .builtInDualWideCamera, .builtInWideAngleCamera] {
             if let found = AVCaptureDevice.default(type, for: .video, position: .back) { return found }
@@ -97,6 +108,66 @@ final class Camera: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputSampl
         queue.async { self.applyZoom(zoom) }
     }
 
+    /// How far the sensor's picture is turned clockwise to stand upright.
+    var angle: Int { Int((rotation?.videoRotationAngleForHorizonLevelCapture ?? 90).rounded()) }
+
+    /// A place on the screen as a place in the sensor's picture, 0 to 1.
+    func native(fromScreen point: CGPoint) -> CGPoint? {
+        preview.map { $0.captureDevicePointConverted(fromLayerPoint: point) }
+    }
+
+    /// A part of the sensor's picture as a rectangle on the screen.
+    func screen(native rect: CGRect) -> CGRect? {
+        preview.map { $0.layerRectConverted(fromMetadataOutputRect: rect) }
+    }
+
+    /// Focus and exposure follow this place in the sensor's picture.
+    func pointAt(_ native: CGPoint) {
+        queue.async {
+            guard let device = self.device, (try? device.lockForConfiguration()) != nil else { return }
+            if device.isFocusPointOfInterestSupported {
+                device.focusPointOfInterest = native
+                if device.isFocusModeSupported(.continuousAutoFocus) { device.focusMode = .continuousAutoFocus }
+            }
+            if device.isExposurePointOfInterestSupported {
+                device.exposurePointOfInterest = native
+                if device.isExposureModeSupported(.continuousAutoExposure) { device.exposureMode = .continuousAutoExposure }
+            }
+            device.unlockForConfiguration()
+        }
+    }
+
+    /// The slowest shutter allowed: 60 is 1/60 s.
+    func setShutter(_ part: Int32) {
+        queue.async {
+            guard let device = self.device, (try? device.lockForConfiguration()) != nil else { return }
+            let quick = CMTime(value: 1, timescale: part)
+            let format = device.activeFormat
+            if quick >= format.minExposureDuration, quick <= format.maxExposureDuration {
+                device.activeMaxExposureDuration = quick
+            }
+            device.unlockForConfiguration()
+        }
+    }
+
+    /// Hands every `n`th frame of the live picture to `look`, on the
+    /// camera's frame thread, until `unwatch`.
+    func watch(every n: Int, _ look: @escaping @Sendable (CVPixelBuffer, CGImagePropertyOrientation) -> Void) {
+        queue.async {
+            self.watching = true
+            self.frameQueue.sync { self.every = max(1, n); self.onFrame = look }
+            self.frames.connection(with: .video)?.isEnabled = true
+        }
+    }
+
+    func unwatch() {
+        queue.async {
+            self.watching = false
+            let sampling = self.frameQueue.sync { () -> Bool in self.onFrame = nil; return self.sampling }
+            if !sampling { self.frames.connection(with: .video)?.isEnabled = false }
+        }
+    }
+
     private func applyZoom(_ zoom: Double) {
         guard let device else { return }
         let wanted = CGFloat(zoom) * Self.base(device)
@@ -127,7 +198,8 @@ final class Camera: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputSampl
         if output.isResponsiveCaptureSupported { output.isResponsiveCaptureEnabled = true }
         if output.isFastCapturePrioritizationSupported { output.isFastCapturePrioritizationEnabled = true }
 
-        // Frames are only looked at while the zoom is being worked out.
+        // Frames are only looked at while the zoom is being worked out, or
+        // all through the show in a mode that follows its subject.
         frames.alwaysDiscardsLateVideoFrames = true
         frames.setSampleBufferDelegate(self, queue: frameQueue)
         if session.canAddOutput(frames) {
@@ -192,17 +264,15 @@ final class Camera: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputSampl
         return await onQueue { () -> [CGRect] in
             guard self.look == mine else { return [] }
             let found = self.frameQueue.sync { () -> [CGRect] in self.sampling = false; return self.seen }
-            self.frames.connection(with: .video)?.isEnabled = false
+            if !self.watching { self.frames.connection(with: .video)?.isEnabled = false }
             return found
         }
     }
 
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
-        guard sampling else { return }
+        guard sampling || onFrame != nil else { return }
         frameCount += 1
-        // About one look a second at 15 frames a second.
-        guard frameCount % 15 == 1, let pixels = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
-        let angle = Int((rotation?.videoRotationAngleForHorizonLevelCapture ?? 90).rounded())
+        guard let pixels = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
         let orientation: CGImagePropertyOrientation
         switch angle {
         case 0: orientation = .up
@@ -210,6 +280,9 @@ final class Camera: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputSampl
         case 270: orientation = .left
         default: orientation = .right
         }
+        if let onFrame, frameCount % every == 0 { onFrame(pixels, orientation) }
+        // About one look a second at 15 frames a second.
+        guard sampling, frameCount % 15 == 1 else { return }
         let request = VNDetectFaceRectanglesRequest()
         try? VNImageRequestHandler(cvPixelBuffer: pixels, orientation: orientation).perform([request])
         seen += (request.results ?? []).map(\.boundingBox)

@@ -1,0 +1,252 @@
+import CoreGraphics
+import Foundation
+import Testing
+@testable import CamCore
+
+@Suite struct StageTests {
+    @Test func theMarkMovesOutFromTheMiddleWithTheZoom() {
+        let stage = Stage(x: 0.6, y: 0.4, zoom: 1)
+        #expect(stage.point(at: 1) == CGPoint(x: 0.6, y: 0.4))
+        let far = stage.point(at: 3)
+        #expect(abs(far.x - 0.8) < 1e-9)
+        #expect(abs(far.y - 0.2) < 1e-9)
+        #expect(Stage.middle.point(at: 5) == CGPoint(x: 0.5, y: 0.5))
+    }
+
+    @Test func thePerformerIsThePersonAtTheMark() {
+        let stage = Stage(x: 0.5, y: 0.35, zoom: 1)
+        let onStage = CGRect(x: 0.44, y: 0.3, width: 0.1, height: 0.3)
+        let passerBy = CGRect(x: 0.05, y: 0.3, width: 0.12, height: 0.4)
+        let frontRow = CGRect(x: 0.4, y: 0.82, width: 0.2, height: 0.18)
+        #expect(stage.pick([passerBy, frontRow, onStage], at: 1) == 2)
+        #expect(stage.pick([passerBy, frontRow], at: 1) == nil)
+        #expect(stage.pick([], at: 1) == nil)
+    }
+
+    @Test func withoutAMarkThePerformerIsTheOneFacingTheCamera() {
+        // Taken from a real set: a head in the front row fills the middle
+        // of the picture, the comedian stands above it.
+        let frontRow = CGRect(x: 0.3, y: 0.35, width: 0.4, height: 0.65)
+        let comedian = CGRect(x: 0.35, y: 0.03, width: 0.35, height: 0.45)
+        let face = CGRect(x: 0.47, y: 0.06, width: 0.1, height: 0.07)
+        #expect(Stage.middle.pick([frontRow, comedian], faces: [face], at: 1) == 1)
+        // The face is lost for a moment: the one higher up it is.
+        #expect(Stage.middle.pick([frontRow, comedian], at: 1) == 1)
+        #expect(Stage.facing(comedian, [face]))
+        #expect(!Stage.facing(frontRow, [face]))
+    }
+
+    @Test func aSpeckInTheDistanceIsNobody() {
+        #expect(Stage.middle.pick([CGRect(x: 0.49, y: 0.48, width: 0.02, height: 0.04)], at: 1) == nil)
+    }
+
+    @Test func turningThereAndBackIsTheSamePlace() {
+        let p = CGPoint(x: 0.2, y: 0.7)
+        for angle in [0, 90, 180, 270] {
+            let back = Turn.upright(Turn.native(p, angle: angle), angle: angle)
+            #expect(abs(back.x - p.x) < 1e-9 && abs(back.y - p.y) < 1e-9)
+        }
+        // A phone held upright: the top of the picture is the sensor's left.
+        let top = Turn.native(CGPoint(x: 0.5, y: 0), angle: 90)
+        #expect(abs(top.x) < 1e-9 && abs(top.y - 0.5) < 1e-9)
+        let box = Turn.native(CGRect(x: 0.4, y: 0.1, width: 0.2, height: 0.6), angle: 90)
+        #expect(abs(box.width - 0.6) < 1e-9 && abs(box.height - 0.2) < 1e-9)
+    }
+
+    @Test func theZoomFillsThePictureWithTheBody() {
+        // Seven metres away at 1x a body is under a fifth of the picture.
+        #expect(StageFraming.zoom(now: 1, heights: [0.17, 0.18, 0.19], most: 5) == 3.4)
+        #expect(StageFraming.zoom(now: 1, heights: [0.05], most: 5) == 5)
+        #expect(StageFraming.zoom(now: 3, heights: [0.9], most: 5) == 2.1)
+        #expect(StageFraming.zoom(now: 2, heights: [], most: 5) == 2)
+    }
+}
+
+@Suite struct PoseTests {
+    /// A body seen from the front in a 3 to 4 upright picture.
+    static func body(_ change: (inout [Pose.Joint: CGPoint]) -> Void = { _ in }) -> Pose {
+        var joints: [Pose.Joint: CGPoint] = [
+            .nose: CGPoint(x: 0.5, y: 0.25),
+            .leftShoulder: CGPoint(x: 0.44, y: 0.32), .rightShoulder: CGPoint(x: 0.56, y: 0.32),
+            .leftHip: CGPoint(x: 0.46, y: 0.52), .rightHip: CGPoint(x: 0.54, y: 0.52),
+            .leftAnkle: CGPoint(x: 0.46, y: 0.84), .rightAnkle: CGPoint(x: 0.54, y: 0.84),
+            // One hand holds the microphone at the mouth, the other hangs.
+            .leftWrist: CGPoint(x: 0.47, y: 0.27), .rightWrist: CGPoint(x: 0.58, y: 0.53),
+        ]
+        change(&joints)
+        return Pose(joints: joints, aspect: 0.75)
+    }
+
+    @Test func standingAtTheMicrophoneIsRest() {
+        #expect(Self.body().energy < 0.2)
+    }
+
+    @Test func anArmThrownOutIsAnActOut() {
+        #expect(Self.body { $0[.rightWrist] = CGPoint(x: 0.86, y: 0.33) }.energy > 0.6)
+    }
+
+    @Test func aHandOverTheHeadIsAnActOut() {
+        #expect(Self.body { $0[.rightWrist] = CGPoint(x: 0.6, y: 0.1) }.energy > 0.6)
+    }
+
+    @Test func aCrouchIsAnActOut() {
+        let crouch = Self.body {
+            for joint in [Pose.Joint.nose, .leftShoulder, .rightShoulder, .leftWrist, .rightWrist] { $0[joint]!.y += 0.2 }
+            $0[.leftHip]!.y = 0.72; $0[.rightHip]!.y = 0.72
+        }
+        #expect(crouch.energy > 0.5)
+    }
+
+    @Test func anActOutShowsWithTheHipsHidden() {
+        func upper(_ change: (inout [Pose.Joint: CGPoint]) -> Void) -> Pose {
+            var pose = Self.body(change)
+            for joint in [Pose.Joint.leftHip, .rightHip, .leftAnkle, .rightAnkle] { pose.joints[joint] = nil }
+            return pose
+        }
+        #expect(upper { _ in }.energy < 0.2)
+        #expect(upper { $0[.rightWrist] = CGPoint(x: 0.86, y: 0.33) }.energy > 0.6)
+    }
+
+    @Test func halfABodyHasNoEnergy() {
+        #expect(Pose(joints: [.nose: CGPoint(x: 0.5, y: 0.2)], aspect: 0.75).energy == 0)
+    }
+
+    @Test func oneActOutIsOneCue() {
+        var cue = GestureCue()
+        #expect(cue.feed(time: 0, energy: 0.2) == false)
+        #expect(cue.feed(time: 1, energy: 0.7) == true)
+        #expect(cue.feed(time: 1.3, energy: 0.9) == false)
+        // Down and up again, but too soon.
+        #expect(cue.feed(time: 2, energy: 0.1) == false)
+        #expect(cue.feed(time: 3, energy: 0.8) == false)
+        #expect(cue.feed(time: 4, energy: 0.1) == false)
+        #expect(cue.feed(time: 6, energy: 0.8) == true)
+    }
+}
+
+@Suite struct ActsTests {
+    static func shirt(_ r: UInt8, _ g: UInt8, _ b: UInt8) -> Wear {
+        Wear(rgba: (0..<64).flatMap { _ in [r, g, b, 255] })!
+    }
+    static let red = shirt(200, 30, 30), blue = shirt(30, 40, 200), black = shirt(20, 20, 20)
+
+    @Test func coloursAndGreysFallInTheirOwnBins() {
+        #expect(Self.red.like(Self.red) == 1)
+        #expect(Self.red.like(Self.blue) == 0)
+        #expect(Self.black.like(Self.shirt(240, 240, 240)) == 0)
+        #expect(Wear(rgba: []) == nil)
+    }
+
+    @Test func theHostComesBackAsTheSamePerson() {
+        var acts = Acts()
+        var t = 0.0
+        func run(_ wear: Wear?, _ looks: Int, _ acts: inout Acts) -> Int? {
+            var who: Int?
+            for _ in 0..<looks { who = acts.feed(time: t, wear: wear); t += 0.33 }
+            return who
+        }
+        #expect(run(Self.red, 3, &acts) == nil)      // not looked at long enough
+        #expect(run(Self.red, 6, &acts) == 1)        // the host
+        #expect(run(Self.blue, 3, &acts) == 1)       // a hand over: still mixed
+        #expect(run(Self.blue, 9, &acts) == 2)       // first act
+        #expect(run(nil, 6, &acts) == 2)             // a step out of the light
+        #expect(run(nil, 30, &acts) == nil)          // stage empty
+        #expect(run(Self.red, 9, &acts) == 1)        // the host again
+        #expect(run(Self.black, 12, &acts) == 3)
+        #expect(acts.count == 3)
+    }
+}
+
+@Suite struct StageShotTests {
+    static func shot(face: Bool = true, quality: Double = 0.8, energy: Double = 0.2, mouth: Double = 0.3,
+                     body: CGRect = CGRect(x: 0.3, y: 0.2, width: 0.3, height: 0.6)) -> StageShot {
+        StageShot(body: body, face: face ? CGRect(x: 0.41, y: 0.22, width: 0.08, height: 0.06) : nil,
+                  faceQuality: quality, mouthOpen: mouth, energy: energy, width: 3024, height: 4032)
+    }
+
+    @Test func aCloseCutIsFourToFiveAroundTheFace() throws {
+        let cut = try #require(Self.shot().closeFrame)
+        let pixels = CGSize(width: cut.width * 3024, height: cut.height * 4032)
+        #expect(abs(pixels.width / pixels.height - 0.8) < 0.001)
+        #expect(cut.contains(CGPoint(x: 0.45, y: 0.25)))
+        #expect(cut.minX >= 0 && cut.maxX <= 1 && cut.minY >= 0 && cut.maxY <= 1)
+        #expect(abs(pixels.height - 0.06 * 3.6 * 4032) < 1)
+    }
+
+    @Test func aWideCutHoldsTheWholeBodyAndStaysInThePhoto() throws {
+        let cut = try #require(Self.shot().wideFrame)
+        #expect(cut.minY <= 0.2 && cut.maxY >= 0.8)
+        let tall = try #require(Self.shot(body: CGRect(x: 0.2, y: 0.02, width: 0.5, height: 0.96)).wideFrame)
+        #expect(tall.minX >= 0 && tall.maxX <= 1 && tall.minY >= 0 && tall.maxY <= 1.0000001)
+    }
+
+    @Test func noFaceIsNoClosePicture() {
+        #expect(Self.shot(face: false).closeScore == 0)
+        #expect(Self.shot(face: false).wideScore > 0)
+    }
+
+    @Test func aClearFaceBeatsAHiddenOne() {
+        #expect(Self.shot(quality: 0.9).closeScore > Self.shot(quality: 0.3).closeScore * 2)
+    }
+
+    @Test func anActOutMakesTheBetterWidePicture() {
+        #expect(Self.shot(energy: 0.9).wideScore > Self.shot(energy: 0.1).wideScore * 1.5)
+        let cutOff = Self.shot(energy: 0.9, body: CGRect(x: 0.3, y: 0.3, width: 0.3, height: 0.7))
+        #expect(cutOff.wideScore < Self.shot(energy: 0.9).wideScore)
+    }
+
+    @Test func aFaceTooSmallMakesAPoorClosePicture() {
+        var far = Self.shot()
+        far.face = CGRect(x: 0.44, y: 0.22, width: 0.02, height: 0.015)
+        #expect(far.closePixels < 450)
+        #expect(far.closeScore < Self.shot().closeScore * 0.5)
+    }
+}
+
+@Suite struct RosterTests {
+    static let start = Date(timeIntervalSince1970: 1_800_000_000)
+    static func photo(_ n: Int, who: Int?, cut: Cut, score: Double, at seconds: Double, hand: Bool = false) -> PhotoRecord {
+        PhotoRecord(id: "p\(n)", laugh: 0, taken: start.addingTimeInterval(seconds), score: score, laughing: 0, faces: [],
+                    who: who, cut: cut, cue: hand ? .hand : .steady)
+    }
+
+    @Test func namesSayWhoWhenAndWhich() {
+        #expect(Roster.label(2) == "comedian-02")
+        #expect(Roster.label(12) == "comedian-12")
+        #expect(Roster.label(nil) == "stage")
+        #expect(Roster.name(who: 2, stamp: "211432-123", cut: .close) == "comedian-02_211432-123_close")
+    }
+
+    @Test func eachPerformerKeepsTheBestOfEachCut() {
+        var photos: [PhotoRecord] = []
+        for n in 0..<5 { photos.append(Self.photo(n, who: 1, cut: .close, score: 0.5 + Double(n) * 0.1, at: Double(n) * 60)) }
+        photos.append(Self.photo(10, who: 1, cut: .wide, score: 0.2, at: 30))
+        photos.append(Self.photo(11, who: 2, cut: .close, score: 0.1, at: 400))
+        #expect(Set(Roster.over(photos, each: 3, limit: 100)) == ["p0", "p1"])
+    }
+
+    @Test func twoPhotosOfOneMomentCountAsOne() {
+        let photos = [Self.photo(1, who: 1, cut: .close, score: 0.6, at: 100),
+                      Self.photo(2, who: 1, cut: .close, score: 0.8, at: 104),
+                      Self.photo(3, who: 1, cut: .wide, score: 0.5, at: 104)]
+        #expect(Roster.over(photos, each: 3, limit: 100) == ["p1"])
+    }
+
+    @Test func aPhotoByHandAlwaysStaysAndTheLimitHolds() {
+        let photos = [Self.photo(1, who: 1, cut: .close, score: 0.9, at: 0),
+                      Self.photo(2, who: 2, cut: .close, score: 0.5, at: 100),
+                      Self.photo(3, who: 3, cut: .close, score: 0.1, at: 200, hand: true)]
+        #expect(Roster.over(photos, each: 3, limit: 2) == ["p2"])
+        #expect(photos[2].byHand)
+        #expect(!photos[0].byHand)
+    }
+
+    @Test func aLookCutsWhereThePhotoSays() {
+        var photo = Self.photo(1, who: 2, cut: .close, score: 0.5, at: 0)
+        photo.frame = Frame(CGRect(x: 0.25, y: 0.1, width: 0.5, height: 0.5))
+        let show = ShowRecord(id: "s", started: Self.start, mode: .comedian)
+        #expect(LookEngine.keywords(photo: photo, show: show).contains("comedian-02"))
+        #expect(LookEngine.keywords(photo: photo, show: show).contains("close"))
+        #expect(LookEngine.caption(photo: photo, show: show).contains("comedian-02 close"))
+    }
+}

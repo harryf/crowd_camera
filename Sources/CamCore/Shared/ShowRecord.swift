@@ -69,15 +69,27 @@ public struct PhotoRecord: Codable, Identifiable, Sendable, Equatable {
     public var position: Int?
     /// How crooked the phone stood, degrees clockwise seen from behind it.
     public var tilt: Double?
+    /// Comedian mode: which performer of the show, from 1. Nil when nobody
+    /// was told apart, and in crowd shows.
+    public var who: Int?
+    /// Comedian mode: a close or a wide picture.
+    public var cut: Cut?
+    /// Comedian mode: where the look cuts the photo.
+    public var frame: Frame?
+    /// What set the camera off. Nil in crowd shows, where it was a laugh
+    /// or a hand.
+    public var cue: Cue?
 
     public init(id: String, laugh: Int, taken: Date, score: Double, laughing: Int, faces: [FaceBox],
-                look: Look? = nil, stars: [Int]? = nil, position: Int? = nil, tilt: Double? = nil) {
+                look: Look? = nil, stars: [Int]? = nil, position: Int? = nil, tilt: Double? = nil,
+                who: Int? = nil, cut: Cut? = nil, frame: Frame? = nil, cue: Cue? = nil) {
+        self.who = who; self.cut = cut; self.frame = frame; self.cue = cue
         self.id = id; self.laugh = laugh; self.taken = taken; self.score = score
         self.laughing = laughing; self.faces = faces; self.look = look; self.stars = stars
         self.position = position; self.tilt = tilt
     }
 
-    public var byHand: Bool { laugh == 0 }
+    public var byHand: Bool { laugh == 0 && (cue == nil || cue == .hand) }
 }
 
 /// A show's index, saved as show.json in the show's folder.
