@@ -1,6 +1,6 @@
 ---
 phase: climbing
-progress: 90/155
+progress: 90/156
 task: iPhone app photographing comedy shows: the laughing audience (built), the comedian (next)
 slug: crowd-camera
 project: crowd-camera
@@ -187,6 +187,7 @@ Round 6 (11 Dec, evening), Harry: "If a show folder is created but contains no i
 - [ ] C144: Two performers in dark tops get two numbers, and one performer keeps one through gestures. Probe: a home test with two people, pulled; `acts` in the looks.
 - [ ] C145: A performer who stands still with a blank face has at least three close and three wide pictures after a minute. Probe: pulled show, photos per number.
 - [x] C146: On the stored frames of the sixth home test the new reading tells the two apart. Probe: `camlab wear`, 12 Dec 15:50: same person 0.81 to 0.97, the two 0.67 to 0.75.
+- [ ] C148: No shutter sound on either phone with the ring setting on loud. Probe: Harry's ears, one photo by hand in a show.
 - [ ] C147: After an empty stage a newcomer gets a new number within about two seconds, and the same person coming back keeps theirs. Probe: home test (walk off, another walks on; walk off, walk back), pulled; `fresh` and `acts` in the looks.
 - [ ] C143: Switching the signals off costs nothing in a dark room and the photos are no worse. Probe: a show on the 18 Pro, `f_number` and ISO in the log, eyes.
 - [x] C139: On the stored frames the new gesture line fires on the two act-outs and on no other frame. Probe: `camlab stage` over 61 frames, 12 Dec 15:00: 0.89 and 0.6, the rest 0.24 and under.

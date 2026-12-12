@@ -329,6 +329,7 @@ final class Camera: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputSampl
             } else {
                 lines.append("aperture: this iOS has no aperture control")
             }
+            if #available(iOS 18.0, *) { lines.append("shutter sound: can be switched off \(output.isShutterSoundSuppressionSupported)") }
             lines.append("photo output: zero shutter lag \(output.isZeroShutterLagSupported)/\(output.isZeroShutterLagEnabled), responsive \(output.isResponsiveCaptureSupported)/\(output.isResponsiveCaptureEnabled), fast capture \(output.isFastCapturePrioritizationSupported)/\(output.isFastCapturePrioritizationEnabled), deferred \(output.isAutoDeferredPhotoDeliverySupported)/\(output.isAutoDeferredPhotoDeliveryEnabled), quality up to \(output.maxPhotoQualityPrioritization.rawValue)")
             lines.append("focus: face driven \(device.isFaceDrivenAutoFocusEnabled), exposure face driven \(device.isFaceDrivenAutoExposureEnabled), low light boost \(device.isLowLightBoostSupported)")
             return lines
@@ -340,6 +341,7 @@ final class Camera: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputSampl
     var kit: [String: Any] {
         let lenses = Self.lenses()
         var facts: [String: Any] = ["zoom_stops": lenses.stops, "zoom_reach": lenses.reach]
+        if #available(iOS 18.0, *) { facts["shutter_sound_off"] = output.isShutterSoundSuppressionSupported }
         guard let device else { return facts }
         facts["f_number"] = (Double(device.lensAperture) * 100).rounded() / 100
         if #available(iOS 27.0, *) {
@@ -414,6 +416,10 @@ final class Camera: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputSampl
                     settings = AVCapturePhotoSettings()
                 }
                 settings.flashMode = .off
+                // A show must hear nothing from the phone, whatever the ring setting says.
+                if #available(iOS 18.0, *), self.output.isShutterSoundSuppressionSupported {
+                    settings.isShutterSoundSuppressionEnabled = true
+                }
                 settings.photoQualityPrioritization = quick ? .speed : .balanced
                 settings.maxPhotoDimensions = self.output.maxPhotoDimensions
                 if let connection = self.output.connection(with: .video), let rotation = self.rotation {

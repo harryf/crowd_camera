@@ -321,7 +321,7 @@
   <tr><td>Flash</td><td>off, always</td><td>Nothing may light up during a show.</td></tr>
 </table></div>
 <p>When the trigger reports a laugh, <code>Show.shootBurst</code> takes a photo, waits 280 ms and takes the next for as long as the laugh lasts (with the time a photo itself takes, that is about one a second in crowd mode and about three a second in comedian mode; each burst line has the real figures in <code>took_ms</code>): at least 3, at most 6, and at most 3 when the phone reports that it is hot. A mode can also ask for a burst of a fixed size; comedian mode does for act-outs and for the photos in between. Photo orientation comes from <code>AVCaptureDevice.RotationCoordinator</code>, so the phone can stand upright or on its side.</p>
-<p>To save the battery the preview layer is switched off and the screen dimmed to 2% once the show runs. The ring switch must be on silent or the shutter clicks.</p>
+<p>To save the battery the preview layer is switched off and the screen dimmed to 2% once the show runs. Every photo asks the camera for no shutter sound (<code>isShutterSoundSuppressionEnabled</code>, iOS 18 and later), so the ring setting no longer matters; on iOS 17 the phone must be on silent.</p>
 <h3>What to adjust</h3>
 <ul>
   <li>The shutter cap (<code>shutter</code> in each director), if a very dark room gives photos that are too noisy to use. For the crowd 1/30 s is the next step.</li>
@@ -715,7 +715,7 @@ scripts/test.sh                                      # 122 tests</code></pre>
 </main>
 
 <footer>
-  <p>Comedy Cam 0.9.8, December 2026. Source: <a href="https://github.com/harryf/comedy_cam">github.com/harryf/comedy_cam</a>. How it looks: <a href="https://github.com/harryf/comedy_cam/blob/main/DESIGN.md">DESIGN.md</a>. Audience members are told when they buy tickets that photos may be taken, and photos are deleted on request.</p>
+  <p>Comedy Cam 0.9.9, December 2026. Source: <a href="https://github.com/harryf/comedy_cam">github.com/harryf/comedy_cam</a>. How it looks: <a href="https://github.com/harryf/comedy_cam/blob/main/DESIGN.md">DESIGN.md</a>. Audience members are told when they buy tickets that photos may be taken, and photos are deleted on request.</p>
 </footer>
 
 </body>

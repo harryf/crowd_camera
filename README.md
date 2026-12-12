@@ -34,7 +34,7 @@ Both numbers (how many of each, how often in between) are under the gear, Comedi
 
 ## At a show
 
-1. Flip the ring switch to silent, or every photo clicks.
+1. Put the phone on silent to be safe. Since 0.9.9 the app asks the camera for no shutter sound, whatever the ring setting.
 2. Charge the phone first. It runs on battery with the camera on all night.
 3. Stand it by the stage, facing the crowd, faces lit if you can.
 4. Tap Start, then put the phone in its place. The show begins once the phone has stood still for 3 seconds, or after 10 seconds at the latest (Stop calls the start off; the gear sets the longest wait from none to 60 seconds). Then it looks at the crowd for 12 seconds and zooms to fit it, then listens.
