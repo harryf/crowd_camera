@@ -97,8 +97,8 @@ final class Show: ObservableObject {
         guard phase == .idle else { return }
         note = ""
         word = ""
-        guard await Camera.allowed() else { note = "Camera access is off. Settings, Comedy Cam."; return }
-        guard await Listener.allowed() else { note = "Microphone access is off. Settings, Comedy Cam."; return }
+        guard await Camera.allowed() else { note = "Camera access is off. Settings, IYF Cam."; return }
+        guard await Listener.allowed() else { note = "Microphone access is off. Settings, IYF Cam."; return }
         guard phase == .idle else { return }
         steady = Steady()
         moving = false

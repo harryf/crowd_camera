@@ -26,7 +26,7 @@ final class Handover: ObservableObject {
     /// show. Saving again replaces the earlier copies.
     func saveToPhotos(_ id: String) async {
         guard !busy, var show = store.show(id), !show.photos.isEmpty else { return }
-        guard await PhotoAlbum.allowed() else { message = "Photos access is off. Settings, Comedy Cam."; return }
+        guard await PhotoAlbum.allowed() else { message = "Photos access is off. Settings, IYF Cam."; return }
         busy = true; done = 0; total = show.photos.count; message = ""
         defer { busy = false }
         if !show.saved.isEmpty {

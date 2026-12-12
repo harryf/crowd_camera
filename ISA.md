@@ -1,6 +1,6 @@
 ---
 phase: climbing
-progress: 58/97
+progress: 58/98
 task: iPhone app photographing comedy shows: the laughing audience (built), the comedian (next)
 slug: crowd-camera
 project: crowd-camera
@@ -135,6 +135,7 @@ Round 6 (11 Dec, evening), Harry: "If a show folder is created but contains no i
 - [x] C88: The code is cut into what every mode uses and what crowd mode brings, and the show engine holds no crowd logic. Probe: folder list; rg for Seats, FaceScorer, Framing, BurstPicker in `App/Shared/Show.swift`.
 - [x] C89: A show says which mode shot it, old shows read as crowd shows, and photo keyword and caption follow the mode. Probe: `ModeTests`.
 - [x] C90: Crowd mode does what it did in 0.6.0. Probe: the 83 earlier tests, the self-test on the phone, tour pictures.
+- [ ] C92: Under the icon on Harry's home screen the label reads "IYF Cam" in full. Probe: Harry's eyes.
 - [ ] C91: Harry likes the new icon (camera face, flash, viewfinder, logo as lens under glass) on his home screen. Probe: Harry's eyes.
 - [x] A6: A mode that is not built can be neither chosen nor started. Probe: `Mode.ready` test; rg for a mode picker in `App/`.
 - [x] A4: Anti: the app only reads the calendar. It never writes, changes or deletes an event. Probe: rg for writes on the event store.
@@ -189,6 +190,7 @@ Round 6 (11 Dec, evening), Harry: "If a show folder is created but contains no i
 - 11 Dec, motion (Harry asked whether motion and compass could help; he said go on motion, no compass). The compass is left out: magnets in speakers and metal stands, and the gyroscope already gives the turn. A turn is measured across one movement (facing just before the first rough reading against facing once it stands), so gyroscope drift over a long show cannot fake a move. All lines are guesses until a show's log is read: rough 0.25 rad/s or 0.12 g (blur of about a dozen pixels at 1/60 s), quiet 0.06 and 0.04, calm 2 s, new place at 3 degrees or a carry of 5 s with a 0.5 rad/s swing. Thumping without turning never makes a new place. A moved phone keeps its audio level (the level follows the room by itself); a pause still learns it again. If the sensors fall silent while the phone counts as moving, photos start again after 3 s. Straightening is tied to the look's crop switch and to tilts of 0.3 to 8 degrees; no own switch, because a new field in `Look` would break saved shows. No second look by Max: nothing public beyond docs and no new delete.
 - 12 Dec 2026: the app becomes Comedy Cam with two modes (Harry). The bundle id stays `ch.inyourfacecomedy.crowdcamera` so the app on the phone keeps its shows and settings, and free signing does not spend a new app id. The repo and folder keep the old name until Harry says otherwise: a repo rename moves the public page's address. Older entries below now say Comedy Cam, CamCore and camlab where they said Crowd Camera, CrowdCore and crowdlab on the day.
 - 12 Dec 2026: the seam between show and mode is one protocol with three questions (frame, judge, choose). The laugh trigger stays shared because the plan has comedian mode shoot on laughs too. Nothing more is abstracted until Harry's ideas for comedian mode are in. No mode picker is shown while only one mode is built.
+- 12 Dec 2026: the home screen label is "IYF Cam" (Harry's choice from four). "Comedy Cam" showed as "ComedyC…" on his zoomed display. The name inside the app, in photo keywords and in the Photos folder stays Comedy Cam.
 
 ## Verification
 

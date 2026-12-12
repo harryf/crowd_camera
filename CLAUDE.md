@@ -4,6 +4,8 @@ An iPhone app for IN YOUR FACE Comedy shows, called Crowd Camera until 12 Decemb
 
 The GitHub repo is `harryf/comedy_cam` (renamed 12 December 2026). The folder on the Mac (`crowd_camera`) and the bundle id (`ch.inyourfacecomedy.crowdcamera`) still carry the old name. The bundle id stays so the app on the phone keeps its shows and settings.
 
+Under the icon on the home screen the app is labelled "IYF Cam" (`CFBundleDisplayName`): "Comedy Cam" was cut to "ComedyC…" on Harry's phone, which runs Display Zoom. iOS uses the same label for the app's row in Settings and its folder in the Files app, so hints in the app say "Settings, IYF Cam". Everywhere else the app is Comedy Cam.
+
 Harry has no paid Apple developer account. The app is signed with his free Apple ID and stops opening after 7 days; `scripts/install.sh` renews it.
 
 ## Read first
@@ -100,4 +102,4 @@ Version 0.4.0 adds show names from a calendar chosen in Settings (`ShowName`, `D
 
 Before it, version 0.3.1 on Harry's iPhone 15 Pro Max: 0.3.0 (music gate, group score, seats) plus his first findings on the phone (show screen sideways only, live battery icon, Stop that never waits on the camera or microphone, no review for an empty show). The self-test passed on 11 Dec (Stop in 13 ms, longest screen stall 208 ms); `ISA.md` C51 to C53 are open, with C25 to C35, C47 and C48. Version 0.1.0 (fixed level, direct save to Photos) worked in a living room test. No real show has been shot.
 
-After the first show, tune from the show's folder in the Files app (On My iPhone, Comedy Cam): `log.jsonl` has every laugh, burst score, light and battery reading; `room-N.m4a` is the room sound and can be fed to `camlab listen`.
+After the first show, tune from the show's folder in the Files app (On My iPhone, IYF Cam): `log.jsonl` has every laugh, burst score, light and battery reading; `room-N.m4a` is the room sound and can be fed to `camlab listen`.

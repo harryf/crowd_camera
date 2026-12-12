@@ -1,6 +1,6 @@
 # Comedy Cam
 
-An iPhone app for IN YOUR FACE shows, with two modes. Crowd mode photographs the audience and is what this page describes. Comedian mode, for a second phone facing the stage, is planned and not built. Until December 2026 the app was called Crowd Camera.
+An iPhone app for IN YOUR FACE shows, with two modes. Crowd mode photographs the audience and is what this page describes. Comedian mode, for a second phone facing the stage, is planned and not built. Until December 2026 the app was called Crowd Camera. On the home screen, in Settings and in the Files app it goes by the short label "IYF Cam", because the full name does not fit under the icon.
 
 In crowd mode the phone stands by the stage and faces the crowd. It listens for laughter, takes a burst of photos during each laugh, and keeps the ones with the best laughing faces. After the show you give them a look and send them to the Mac by AirDrop. They only go into the phone's Photos if you ask.
 
@@ -30,7 +30,7 @@ Mount the phone on its side. The show screen only turns sideways; Settings and t
 
 Shows can take their name from a calendar. Choose one under the gear, Show names (the app asks for calendar access once and only reads). Start from 1 hour before an event to 2 hours after it and the show gets the event's start time and title, without emojis and without anything in square brackets: `2026-12-17_2000 Comedy Brew`. Stop and Start again in that time and the photos go into the same show. With two events close together, the one that is running wins, then the one about to start, then the one that is over. With no event near, or no calendar chosen, the show is named by date and time.
 
-Photos are safe from the moment they are kept: each one is written straight to the show's folder on the phone (Files app, On My iPhone, Comedy Cam), with the show's list updated after every photo. If the app crashes or the battery dies, open the app again and the show is under the photo stack icon with everything it had kept. Only a burst still being judged (up to 6 shots, about a second) can be lost. The folders go when you delete the show or the app.
+Photos are safe from the moment they are kept: each one is written straight to the show's folder on the phone (Files app, On My iPhone, IYF Cam), with the show's list updated after every photo. If the app crashes or the battery dies, open the app again and the show is under the photo stack icon with everything it had kept. Only a burst still being judged (up to 6 shots, about a second) can be lost. The folders go when you delete the show or the app.
 
 The app learns the room. For the first two minutes it uses a middle setting; after that it moves the trigger line so that about the loudest 6% of the last ten minutes counts as a laugh. A cold first half and a loud second half both give photos. The white bar is the laugh level, the red line is where the camera fires.
 
@@ -51,7 +51,7 @@ The review screen has every kept photo, best first. One look applies to the whol
 
 The gear holds the rest: laugh level and zoom (both automatic by default), photos kept per laugh, the limit per show, the calendar for show names, the copy to Photos, sound recording.
 
-Each show is also a folder in the Files app (On My iPhone, Comedy Cam) with the originals, `log.jsonl` (every laugh, score, light and battery reading) and the room sound. Those are for tuning.
+Each show is also a folder in the Files app (On My iPhone, IYF Cam) with the originals, `log.jsonl` (every laugh, score, light and battery reading) and the room sound. Those are for tuning.
 
 ## On the Mac
 

@@ -309,7 +309,7 @@ struct SettingsView: View {
                             }
                         }
                     } else if diary.refused {
-                        Text("Calendar access is off. Settings, Comedy Cam, Calendars: Full Access.")
+                        Text("Calendar access is off. Settings, IYF Cam, Calendars: Full Access.")
                             .foregroundStyle(.secondary)
                     } else {
                         Button("Choose a calendar") { Task { await diary.open() } }

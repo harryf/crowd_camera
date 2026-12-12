@@ -149,7 +149,7 @@ struct TourView: View {
         await pause()
         Tour.shoot("10-paused")
         show.phase = .idle; show.showTitle = ""
-        show.note = "Camera access is off. Settings, Comedy Cam."
+        show.note = "Camera access is off. Settings, IYF Cam."
         await pause()
         Tour.shoot("11-note")
         show.note = ""
