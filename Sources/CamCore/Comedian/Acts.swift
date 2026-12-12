@@ -106,6 +106,20 @@ public struct Acts: Sendable {
 
     public var count: Int { known.count }
 
+    /// The clothes on stage have stopped matching the current person and
+    /// it is not yet settled whether that is somebody new.
+    public var inDoubt: Bool { unlikeSince != nil }
+
+    /// How well one look matches the current person, without the two
+    /// seconds of weighing: for telling at once that the body in the
+    /// picture is not the act's (a hand-over, somebody walking in). Nil
+    /// while nobody is known; 1 while the clothes are being learned again
+    /// after a zoom.
+    public func looksLike(_ wear: Wear) -> Double? {
+        guard let current else { return nil }
+        return rebasing ? 1 : wear.like(known[current - 1])
+    }
+
     /// Likeness of the last looks to the current person, for the log.
     public private(set) var likeness = 0.0
 

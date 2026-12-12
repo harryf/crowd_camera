@@ -37,7 +37,7 @@ Harry has no paid Apple developer account. The app is signed with his free Apple
 ## Commands
 
 ```sh
-scripts/test.sh                                   # tests (131)
+scripts/test.sh                                   # tests (135)
 swift run camlab listen <audio> --csv out.csv   # laughs the phone would hear
 swift run camlab auto out.csv [--scale 0.6]     # replay the automatic level
 swift run camlab replay lab-out/corpus/*.csv --quiet   # automatic level and music gate over many recordings
@@ -98,6 +98,8 @@ I can run the tests, the lab, an iOS compile, an install and a launch (`xcrun de
 - Ad results: `bun script/meta-insights.ts --days 90` in `~/Code/personal/inyourfacecomedy` (read only) writes `script/meta-out/insights-<date>.json`; ad pictures are in `meta-ads/creative/bank/<set>/<id>-post.png`, their photos named in `meta-ads/bank/*.yml`.
 
 ## State on 12 December 2026
+
+Version 0.9.2 follows the third home test (93 s, Harry then his daughter; two people got two numbers, but Harry stood half outside the picture, both new cues misfired at the hand-over, and the photos stayed 12 megapixels). New: `StageFraming.zoom(now:boxes:most:)` keeps the whole body in the picture (the phone cannot turn; 8% free at the sides and over the head, a step out when cut off), `Acts.looksLike` gates the act-out and face cues on the body in that look wearing the act's clothes, a burst in doubt waits up to 4 s for its number, closing eyes is no expression and halves a calm close cut. 24 megapixels is off again: the SDK header says it is only delivered through deferred photo delivery (Photos library), no use here. So close cuts are sharp only from 5x on (the long lens). Tested on the Mac (135 tests) and replayed on the third test's boxes; `ISA.md` C127 to C130 open.
 
 Version 0.9.1 follows Harry's second home test (32 s; the gesture shot worked, the close cut was soft, one person was counted as three acts) and his wish for animated faces in the close cuts. New: `Mien`, `Neutral` and `FaceCue` in `Sources/CamCore/Comedian/Mien.swift` (the face measured against the performer's own rest; a fourth cue, `face`; the close score uses it), `Acts.patience` and `Acts.rebase` (3 s of doubt before a new person; clothes learned again after a zoom move), `Stage.tooNear` (somebody walking up to the phone is not the act), photos up to 6,000 px wide in comedian mode (`Director.photoWidth`, the log's `photo_size` line says what the camera offered), and `took_ms` in burst lines. The 5x lens for close shots was considered and not built (see `ISA.md`, Decisions). The name `Expression` clashes with Foundation, hence `Mien`. Tested on the Mac only (131 tests); `ISA.md` C123 to C126 are open. Every number in `Mien` is a first guess from about twenty faces.
 

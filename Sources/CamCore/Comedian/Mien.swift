@@ -38,18 +38,22 @@ public struct Mien: Sendable, Equatable {
         return ["mouth": Mien.ramp(open - neutral.open, from: 0.1, to: 0.38),
          "grin": Mien.ramp(wide / max(0.01, neutral.wide) - 1, from: 0.1, to: 0.35),
          "brows": Mien.ramp(abs(brow - neutral.brow) / max(0.01, neutral.brow), from: 0.2, to: 0.6) * sure,
-         "eyes": Mien.ramp(abs(eye - neutral.eye) / max(0.01, neutral.eye), from: 0.3, to: 0.8) * sure,
+         // Wide only: eyes closing is a blink far more often than a laugh.
+         "eyes": Mien.ramp((eye - neutral.eye) / max(0.01, neutral.eye), from: 0.3, to: 0.8) * sure,
          "tilt": Mien.ramp(abs(roll), from: 0.17, to: 0.45) * 0.6]
     }
 
     /// 0 to 1: how far the face is from this person's face at rest. A
-    /// mouth wide open, a grin, brows up or drawn down, eyes wide or
-    /// screwed shut, a cocked head. The strongest counts in full, the
+    /// mouth wide open, a grin, brows up or drawn down, eyes wide, a
+    /// cocked head. The strongest counts in full, the
     /// next two a little.
     public func lively(against neutral: Mien? = nil) -> Double {
         let sorted = parts(against: neutral).values.sorted(by: >)
         return min(1, sorted[0] + 0.3 * sorted[1] + 0.15 * sorted[2])
     }
+
+    /// Eyes closed, or nearly: a blink, or a look down at the floor.
+    public func shut(against own: Mien? = nil) -> Bool { eye < 0.6 * (own ?? .rest).eye }
 
     /// Reads a face Vision found with landmarks. Nil when the landmarks
     /// are missing.

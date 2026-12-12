@@ -12,11 +12,11 @@ final class ComedianDirector: Director {
     let mode = Mode.comedian
     /// Hands move fast in an act-out.
     let shutter: Int32 = 120
-    var zoom = 1.0 { didSet { aim.set(stage, zoom); sizes = []; zoomed = now; acts.rebase() } }
-    /// The close cut is cut out of the photo, so the photo is taken as
-    /// large as the camera gives without slowing a burst: 24 megapixels
-    /// where there are, never the 48 that take a second each.
-    let photoWidth: Int32 = 6000
+    var zoom = 1.0 { didSet { aim.set(stage, zoom); boxes = []; zoomed = now; acts.rebase() } }
+    /// 12 megapixels. The camera offers 24, but only through deferred
+    /// delivery, where the Photos library finishes the photo later: no use
+    /// to a show that scores and keeps its photos itself.
+    let photoWidth: Int32 = 4032
     var stage = Stage.middle { didSet { aim.set(stage, zoom) } }
     private(set) var ready = false
 
@@ -38,8 +38,8 @@ final class ComedianDirector: Director {
     private var lastShot = 0.0
     private var lastFit = 0.0
     private var pointed: (at: CGPoint, time: Double)?
-    /// Body heights since the last zoom, newest last.
-    private var sizes: [Double] = []
+    /// The body since the last zoom, newest last.
+    private var boxes: [CGRect] = []
 
     /// A cut under this score is not kept. Low on purpose: it only stops
     /// pictures without a face, the allowance does the choosing.
@@ -49,7 +49,8 @@ final class ComedianDirector: Director {
         ["floor": floor, "keep_each": each, "steady_every": steadyEvery, "gesture_on": gesture.on, "gesture_off": gesture.off,
          "gesture_rest": gesture.rest, "acts_same": acts.same, "acts_other": acts.other, "acts_gap": acts.gap,
          "acts_window": acts.window, "acts_patience": acts.patience, "face_on": faceCue.on, "face_off": faceCue.off,
-         "face_rest": faceCue.rest, "face_memory": neutral.memory, "face_fewest": neutral.fewest, "photo_width": Int(photoWidth),
+         "face_rest": faceCue.rest, "face_memory": neutral.memory, "face_fewest": neutral.fewest, "photo_width": Int(photoWidth), "zoom_side": StageFraming.side,
+         "zoom_over": StageFraming.over,
          "looks_per_second": 3, "zoom_pause": 1.5, "stage_x": stage.x, "stage_y": stage.y,
          "stage_marked": stage.marked]
     }
@@ -68,7 +69,7 @@ final class ComedianDirector: Director {
         gesture = GestureCue()
         faceCue = FaceCue()
         neutral.forget()
-        sizes = []
+        boxes = []
     }
 
     func watch(with camera: Camera, tell: @escaping @MainActor (Sight) -> Void) {
@@ -98,6 +99,11 @@ final class ComedianDirector: Director {
         // Somebody who more than fills the picture is walking up to the
         // phone: not the act, and no reason for a photo.
         let near = glimpse.body.map(Stage.tooNear) ?? false
+        // Does the body in this look wear what the act wears? At a
+        // hand-over or when somebody walks in it does not, at once, and
+        // then neither the face nor the pose is the act's.
+        let own = glimpse.wear.flatMap { acts.looksLike($0) }
+        let theirs = !near && (own ?? 0) >= acts.other
         if let body = glimpse.body {
             if near {
                 acts.feed(time: time, wear: nil)
@@ -110,12 +116,12 @@ final class ComedianDirector: Director {
                 neutral.forget()
             }
             // A face turned away measures wrong, so it neither teaches nor cues.
-            if !near, let mien = glimpse.mien, glimpse.turned < 0.5 {
+            if theirs, let mien = glimpse.mien, glimpse.turned < 0.5 {
                 if let rest = neutral.rest { lively = mien.lively(against: rest) }
                 neutral.feed(mien)
             }
-            sizes.append(Double(body.height))
-            if sizes.count > 12 { sizes.removeFirst(sizes.count - 12) }
+            boxes.append(body)
+            if boxes.count > 12 { boxes.removeFirst(boxes.count - 12) }
             follow(body, time: time)
             sight.box = body
         } else {
@@ -123,8 +129,9 @@ final class ComedianDirector: Director {
         }
         ready = time - lastSeen < 1.5
         // Both are fed on every look, so neither misses its own rest.
-        let acted = glimpse.body != nil && !near && gesture.feed(time: time, energy: glimpse.energy)
-        let pulled = glimpse.body != nil && !near && faceCue.feed(time: time, lively: lively)
+        let acted = theirs && gesture.feed(time: time, energy: glimpse.energy)
+        let pulled = theirs && faceCue.feed(time: time, lively: lively)
+        let held = !theirs && glimpse.body != nil && glimpse.energy >= gesture.on
         if acted {
             sight.cue = .gesture
         } else if pulled {
@@ -134,16 +141,17 @@ final class ComedianDirector: Director {
         }
         if sight.cue != nil { lastShot = time }
         // The body should fill the picture: say so when it is far off.
-        if sizes.count >= 6, time - lastFit >= 3 {
-            let fit = StageFraming.zoom(now: zoom, heights: sizes, most: Camera.zoomStops().last ?? 1)
-            if abs(fit / zoom - 1) > 0.25 {
+        // Out at once when the body nears an edge, in only for a clear gain.
+        if boxes.count >= 6, time - lastFit >= 3 {
+            let fit = StageFraming.zoom(now: zoom, boxes: boxes, most: Camera.zoomStops().last ?? 1)
+            if fit < zoom * 0.95 || fit > zoom * 1.25 {
                 sight.fit = fit
                 lastFit = time
             }
         }
         sight.word = ready ? (who.map { "Comedian \($0)" } ?? "On stage") : "Stage empty"
         sight.study = ["energy": (glimpse.energy * 100).rounded() / 100, "face": (lively * 100).rounded() / 100,
-                       "near": near ? 1 : 0, "like": (acts.likeness * 100).rounded() / 100,
+                       "near": near ? 1 : 0, "own": ((own ?? -1) * 100).rounded() / 100, "held": held ? 1 : 0, "like": (acts.likeness * 100).rounded() / 100,
                        "act": Double(acts.current ?? 0), "acts": Double(acts.count)]
         tell(sight)
     }
@@ -165,7 +173,7 @@ final class ComedianDirector: Director {
     /// start only waits a moment for a first look.
     func frame(with camera: Camera) async -> (zoom: Double, faces: Int) {
         try? await Task.sleep(for: .seconds(3))
-        return (zoom, sizes.isEmpty ? 0 : 1)
+        return (zoom, boxes.isEmpty ? 0 : 1)
     }
 
     func judge(_ photo: Data) async -> Keeper {
@@ -177,6 +185,12 @@ final class ComedianDirector: Director {
     func choose(from photos: [Data], have: [PhotoRecord], keep: Int, cue: Cue) async -> Verdict {
         lastShot = now
         let shots = await score(photos)
+        // At a hand-over the photos belong to whoever it turns out to be.
+        var doubted = 0
+        while acts.inDoubt, doubted < 14 {
+            try? await Task.sleep(for: .milliseconds(300))
+            doubted += 1
+        }
         let person = who
         // The cut this performer has fewer of goes first.
         func has(_ cut: Cut) -> Int { have.filter { $0.who == person && $0.cut == cut }.count }
@@ -194,7 +208,8 @@ final class ComedianDirector: Director {
                              "act": acts.current ?? 0, "acts": acts.count,
                              "close": shots.map { two($0.closeScore) }, "wide": shots.map { two($0.wideScore) },
                              "energy": shots.map { two($0.energy) }, "face": shots.map { two($0.faceQuality) },
-                             "lively": shots.map { two($0.lively) }, "own_rest": neutral.rest != nil,
+                             "lively": shots.map { two($0.lively) }, "own_rest": neutral.rest != nil, "doubt_ms": doubted * 300,
+                             "shut": shots.map { $0.eyesShut ? 1 : 0 },
                              "photo": [shots.first?.width ?? 0, shots.first?.height ?? 0],
                              "close_px": shots.map { Int($0.closePixels) }, "cuts": picks.map { $0.cut?.rawValue ?? "" }])
     }
@@ -217,7 +232,7 @@ final class ComedianDirector: Director {
 
     /// Measures photos off the main thread.
     private func score(_ photos: [Data]) async -> [StageShot] {
-        let stage = self.stage, zoom = self.zoom, rest = neutral.rest
+        let stage = self.stage, zoom = self.zoom, rest = acts.inDoubt ? nil : neutral.rest
         return await Task.detached(priority: .utility) {
             photos.map { data -> StageShot in
                 let size = Shot.size(data)

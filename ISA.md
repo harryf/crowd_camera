@@ -1,6 +1,6 @@
 ---
 phase: climbing
-progress: 79/133
+progress: 83/139
 task: iPhone app photographing comedy shows: the laughing audience (built), the comedian (next)
 slug: crowd-camera
 project: crowd-camera
@@ -167,10 +167,15 @@ Round 6 (11 Dec, evening), Harry: "If a show folder is created but contains no i
 - [x] C120: Somebody who more than fills the picture is not the act. Probe: `StageTests` on `Stage.tooNear`.
 - [x] C121: A face is measured (mouth, grin, brows, eyes, tilt) against the performer's own face at rest, and a face doing something outranks a talking one as a close cut. Probe: `MienTests`, `StageShotTests`; `camlab stage` on 17 faces, seven read by eye.
 - [x] C122: A pulled face fires once, needs two looks, and waits 6 s. Probe: `MienTests`.
-- [ ] C123: On the phone one person stays one act through the zoom and when walking up to the phone. Probe: pull of Harry's next test, `acts` in the log.
+- [x] C123: On the phone one person stays one act through the zoom. Probe: third home test, pulled: two people, `acts` 2. (Walking up to the phone was not in that test: C130.)
 - [ ] C124: A pulled face takes a burst, and of a performer's close cuts the lively ones are the ones kept. Probe: pull, `cue: face` lines, Harry's eyes.
-- [ ] C125: Comedian photos come at 24 megapixels, a burst is no slower, and the close cut is sharper for it. Probe: the `photo_size` line, `took_ms`, eyes on a close cut.
-- [ ] C126: Burst lines carry `took_ms`, the time from the cue to each photo. Probe: pull of a show with a burst.
+- [x] C125: DROPPED. Asked for 24 megapixels, got 12 (third home test). The SDK header: 24 MP only through deferred photo delivery. Photos are 12 MP again.
+- [x] C126: Burst lines carry `took_ms`, the time from the cue to each photo. Probe: third home test, pulled (about 520 ms to the first, 800 ms a photo).
+- [x] C127: The zoom keeps the whole body in the picture and steps out when it is cut off. Probe: `StageTests`; replay on the third test's boxes (asks 2.6x where the phone was at 3.4x).
+- [ ] C128: On the phone a performer standing off to a side is whole in the wide cut. Probe: pull, eyes.
+- [ ] C129: At a hand-over no face or act-out cue fires and the new person's first photos carry the new number. Probe: pull of a test with two people.
+- [ ] C130: A face pulled toward the lens takes a burst; a blink does not; walking up to the phone gives no photo and no new act. Probe: pull, eyes.
+- [x] C131: Closed eyes are no expression and halve a calm close cut. Probe: `MienTests`, `StageShotTests`; the blink photo of the third test reads eye 0.11.
 - [x] A6: A mode that is not built can be neither chosen nor started. Probe: `Mode.ready` test; rg for a mode picker in `App/`.
 - [x] A4: Anti: the app only reads the calendar. It never writes, changes or deletes an event. Probe: rg for writes on the event store.
 - [x] A5: Anti: a folder that holds photos is never deleted without Harry confirming. Probe: read of every `store.delete` call.
@@ -234,6 +239,8 @@ Round 6 (11 Dec, evening), Harry: "If a show folder is created but contains no i
 - 12 Dec 2026, order agreed with Harry: first without the Stage Timer, the 15 Pro Max first, the 18 Pro later.
 - 12 Dec 2026 (0.9.1): Harry asked for close cuts with animated faces (anger, excitement, laughter, anything interesting), talking faces still welcome. Built as a measure of how far the face is from the performer's own rest, not as named emotions: Vision gives landmarks, not feelings, and "far from rest" covers all he listed. It scores close cuts and is a fourth cue.
 - 12 Dec 2026 (0.9.1): the close shot on the 5x lens, offered after the second home test, was not built. The phone stands fixed and the long lens sees only the middle of the picture; a head sits in the top third, outside it, unless the zoom is at 5x already (and then the photo is on that lens anyway). Larger photos (up to 6,000 px wide) were built in its place. Whether they are sharper on a digital zoom is not known.
+- 12 Dec 2026 (0.9.2): 24 megapixel photos dropped. Deferred delivery hands the finishing to the Photos library; the show scores and keeps photos in its own folder. Sharp close cuts need the long lens (5x on), so a phone 7 m back is better placed than one 3 m back.
+- 12 Dec 2026 (0.9.2): cues are gated on one look's clothes, not on the two second average, because the average lags a hand-over by the very seconds in which the misfires happened.
 - 12 Dec 2026 (0.9.1): after a zoom move the clothes are learned again, not compared. The second home test showed the same hoodie matching 54% between 1x and 1.7x.
 
 ## Verification
@@ -293,8 +300,12 @@ Round 6 (11 Dec, evening), Harry: "If a show folder is created but contains no i
 - 12 Dec 14:00, learning data (0.9.0): `scripts/test.sh` 122 tests in 24 suites pass (8 new in `StudyTests`); xcodebuild with no warning from our code; installed, `devicectl` lists 0.9.0 (13). Self-test on the phone, crowd: `settings` line with 40 fields, 9 sound readings, 1 room picture, Stop in 13 ms, longest stall 165 ms. Comedian: 53 fields, 9 readings, 9 looks, 1 room picture, Stop in 10 ms. First run showed 0 sound readings: rows were only written once the show was running, fixed to write while framing too. `scripts/pull.sh` listed and copied the phone's three shows; `camlab learn` read them (all from before 0.9.0) and a made-up 0.9.0 show; `camlab replay` read a `sound-1.csv`. Not seen: C112 to C114, C117, C118.
 - 12 Dec 14:00, Harry's second home test (32 s, 0.9.0), pulled and read: zoom 1, 1.7, 3.3; two bursts (steady, gesture), close 0.20 and wide 0.37 kept, one wide weeded; named comedian-01; 3 acts counted for one person (clothes read at 1x matched 54% after the zoom; walking to the phone made the third); likeness standing still 0.58 to 0.95; close cut 1,118 px wide from a 12 MP photo, soft; 5 burst copies and 7 room pictures present (C112).
 - 12 Dec, 0.9.1: `scripts/test.sh` 131 tests in 25 suites pass (9 new); `camlab stage` prints the face measures, run on 17 faces, seven read by eye (grin and laugh over 0.6, calm talking near 0, an open mouth mid word also 0.66); xcodebuild BUILD SUCCEEDED with no warning from our code. C123 to C126 not seen.
+- 12 Dec 14:15, third home test (93 s, 0.9.1, Harry then his daughter), pulled and read: 5 bursts, 6 kept; acts 2 for 2 people; Harry cut off at the left edge at 3.4x; photos 4032 by 3024 though `photo_size` said 5712 in use; `took_ms` about 520 then 800 a photo; the face cue fired at the hand-over (her face against his rest) and kept a blink; the gesture cue fired when Harry walked in; two photos of her named comedian-01.
+- 12 Dec, 0.9.2: SDK header `AVCapturePhotoOutput.h` lines 114 and 545 read (24 MP only via deferred delivery); `scripts/test.sh` 135 tests in 25 suites pass.
 
 ## Remaining Work
+
+- 0.9.2: a home test with two people and faces toward the lens, then a pull: C128 to C130. Burst speed at 12 MP against the 800 ms seen at the 24 MP request.
 
 - 0.9.1: a home test with faces pulled, then a pull: C123 to C126.
 

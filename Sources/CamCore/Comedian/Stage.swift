@@ -132,4 +132,26 @@ public enum StageFraming {
         let wanted = now * fill / middle
         return (min(most, max(1, wanted)) * 10).rounded() / 10
     }
+
+    /// Air kept between the body and the picture's sides, and over the head.
+    public static let side = 0.08
+    public static let over = 0.08
+
+    /// The same, but only as far as the whole body stays in the picture.
+    /// The picture grows from its middle and the phone cannot turn, so
+    /// somebody standing off to a side allows less zoom than their height
+    /// asks for. `boxes`: the body as seen at zoom `now`, 0 to 1, origin
+    /// top left. A body cut off at a side now means a clear step out.
+    public static func zoom(now: Double, boxes: [CGRect], most: Double) -> Double {
+        let seen = boxes.filter { $0.height > 0 }
+        guard !seen.isEmpty else { return now }
+        func middle(_ values: [Double]) -> Double { values.sorted()[values.count / 2] }
+        var grow = fill / middle(seen.map { Double($0.height) })
+        let reach = middle(seen.map { max(abs(Double($0.minX) - 0.5), abs(Double($0.maxX) - 0.5)) })
+        if reach > 0.01 { grow = min(grow, (0.5 - side) / reach) }
+        let head = middle(seen.map { 0.5 - Double($0.minY) })
+        if head > 0.01 { grow = min(grow, (0.5 - over) / head) }
+        if seen.filter({ $0.minX < 0.01 || $0.maxX > 0.99 }).count * 2 > seen.count { grow = min(grow, 0.75) }
+        return (min(most, max(1, now * grow)) * 10).rounded() / 10
+    }
 }

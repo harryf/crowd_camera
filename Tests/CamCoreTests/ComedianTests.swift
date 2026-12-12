@@ -186,6 +186,35 @@ import Testing
         #expect(acts.likeness > 0.9)
     }
 
+    @Test func aBodyInOtherClothesIsNotTheActsAtOnce() {
+        var acts = Acts()
+        #expect(acts.looksLike(Self.red) == nil)
+        for i in 0..<9 { acts.feed(time: Double(i) * 0.33, wear: Self.red) }
+        #expect(acts.looksLike(Self.red) == 1)
+        #expect(acts.looksLike(Self.blue) == 0)
+        #expect(!acts.inDoubt)
+        for i in 9..<14 { acts.feed(time: Double(i) * 0.33, wear: Self.blue) }
+        #expect(acts.inDoubt)
+        acts.rebase()
+        #expect(acts.looksLike(Self.blue) == 1)   // being learned again after a zoom
+    }
+
+    @Test func theZoomKeepsTheWholeBodyInThePicture() {
+        let most = 5.0
+        // In the middle: as far as the height asks.
+        let centred = CGRect(x: 0.45, y: 0.4, width: 0.1, height: 0.2)
+        #expect(StageFraming.zoom(now: 1, boxes: [centred], most: most) == 3.1)
+        // Off to the left: the side stops it sooner.
+        let left = CGRect(x: 0.2, y: 0.4, width: 0.1, height: 0.2)
+        let fit = StageFraming.zoom(now: 1, boxes: [left], most: most)
+        #expect(fit == 1.4)
+        #expect(0.5 + (0.2 - 0.5) * fit > 0.07)
+        // Cut off at the edge now: a clear step out.
+        let cut = CGRect(x: 0, y: 0.15, width: 0.3, height: 0.7)
+        #expect(StageFraming.zoom(now: 3.4, boxes: [cut], most: most) < 3.4 * 0.8)
+        #expect(StageFraming.zoom(now: 2, boxes: [], most: most) == 2)
+    }
+
     @Test func somebodyFillingThePictureIsWalkingUpToThePhone() {
         #expect(!Stage.tooNear(CGRect(x: 0.3, y: 0.2, width: 0.3, height: 0.62)))
         #expect(Stage.tooNear(CGRect(x: 0.1, y: 0.03, width: 0.8, height: 0.95)))
@@ -209,6 +238,14 @@ import Testing
         for face in [shout, grin, brows, frown] { #expect(face.lively(against: Self.calm) > 0.6) }
         // Talking opens the mouth a little: not an expression.
         #expect(Mien(open: 0.2, wide: 0.36, brow: 0.085, eye: 0.3).lively(against: Self.calm) < 0.2)
+    }
+
+    @Test func aBlinkIsNotAnExpression() {
+        let blink = Mien(open: 0.08, wide: 0.36, brow: 0.085, eye: 0.1)
+        #expect(blink.lively(against: Self.calm) == 0)
+        #expect(blink.shut(against: Self.calm))
+        #expect(!Self.calm.shut(against: Self.calm))
+        #expect(Mien(open: 0.08, wide: 0.36, brow: 0.085, eye: 0.55).lively(against: Self.calm) > 0.6)
     }
 
     @Test func browsCountHalfUntilThePersonsOwnRestIsKnown() {
@@ -288,6 +325,17 @@ import Testing
         #expect(pulled.closeScore > Self.shot().closeScore * 2)
         // The talking face is still a picture.
         #expect(Self.shot().closeScore > 0.08)
+    }
+
+    @Test func closedEyesSpoilACalmFaceAndNotALaugh() {
+        var blink = Self.shot()
+        blink.eyesShut = true
+        #expect(blink.closeScore == Self.shot().closeScore * 0.5)
+        var laugh = Self.shot()
+        laugh.lively = 1
+        var squint = laugh
+        squint.eyesShut = true
+        #expect(squint.closeScore == laugh.closeScore)
     }
 
     @Test func aFaceTooSmallMakesAPoorClosePicture() {

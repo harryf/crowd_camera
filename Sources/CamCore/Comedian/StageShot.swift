@@ -41,6 +41,8 @@ public struct StageShot: Sendable {
     /// 0 to 1: how much the face is doing, against this performer's face
     /// at rest when that is known.
     public var lively: Double
+    /// Eyes closed in this photo.
+    public var eyesShut = false
     /// The face as measured, for the log.
     public var expression: Mien?
     public var energy: Double
@@ -99,7 +101,9 @@ public struct StageShot: Sendable {
         // that is only talking; the talking one is still a picture.
         let alive = 0.4 + 0.6 * lively
         let sharp = 0.3 + 0.7 * StageShot.ramp(closePixels, from: 450, to: 1100)
-        return faceSeen * alive * sharp * (0.8 + 0.2 * energy)
+        // A blink spoils a calm face; in a laugh the eyes may close.
+        let eyes = eyesShut ? 0.5 + 0.5 * lively : 1
+        return faceSeen * alive * sharp * eyes * (0.8 + 0.2 * energy)
     }
 
     /// Is the body inside the photo, not cut off by an edge?
@@ -162,6 +166,7 @@ public enum StageScorer {
                 if let expression = Mien.read(face) {
                     shot.expression = expression
                     shot.lively = expression.lively(against: neutral)
+                    shot.eyesShut = expression.shut(against: neutral)
                 }
             }
         }
