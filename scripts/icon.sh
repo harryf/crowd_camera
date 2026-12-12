@@ -14,8 +14,8 @@ fi
 OUT="App/Assets.xcassets/AppIcon.appiconset/icon-1024.png"
 WORK="$(mktemp -d)"
 trap 'rm -r "$WORK"' EXIT
-CX=512; CY=592          # middle of the lens
-R=228                   # the logo's radius
+CX=512; CY=584          # middle of the lens
+R=284                   # the logo's radius
 
 # The body: soft black, brushed sideways, lighter top band with a seam.
 magick -size 1024x1024 gradient:'#2B2B2E'-'#0B0B0C' \
@@ -30,20 +30,20 @@ magick -size 1024x1024 gradient:'#2B2B2E'-'#0B0B0C' \
 
 # Flash: a bezel, a warm pane, ribs, and a glow around it.
 magick -size 1024x1024 xc:none \
-  -fill '#FFF3E0' -draw "roundrectangle 112,104 332,224 20,20" -blur 0x26 \
+  -fill '#FFF3E0' -draw "roundrectangle 70,62 270,172 20,20" -blur 0x26 \
   -channel A -evaluate multiply 0.38 +channel "$WORK/glow.png"
-magick -size 196x96 gradient:'#FFFFFF'-'#F2DDB4' "$WORK/pane.png"
+magick -size 176x86 gradient:'#FFFFFF'-'#F2DDB4' "$WORK/pane.png"
 RIBS=""
 x=10
-while [ $x -lt 190 ]; do RIBS="$RIBS rectangle $x,6 $((x + 4)),90"; x=$((x + 13)); done
+while [ $x -lt 170 ]; do RIBS="$RIBS rectangle $x,6 $((x + 4)),80"; x=$((x + 13)); done
 magick "$WORK/pane.png" -fill '#7A6A4C99' -draw "$RIBS" \
-  \( -size 196x96 xc:black -fill white -draw "roundrectangle 0,0 195,95 12,12" \) \
+  \( -size 176x86 xc:black -fill white -draw "roundrectangle 0,0 175,85 12,12" \) \
   -alpha off -compose CopyOpacity -composite "$WORK/flash.png"
 
 # Viewfinder: a dark window with a slanted shine.
-magick -size 172x104 gradient:'#3A4660'-'#0B0D14' \
-  \( -size 172x104 xc:none -fill '#FFFFFF30' -draw "polygon 0,0 96,0 40,104 0,104" \) -compose over -composite \
-  \( -size 172x104 xc:black -fill white -draw "roundrectangle 0,0 171,103 12,12" \) \
+magick -size 152x90 gradient:'#3A4660'-'#0B0D14' \
+  \( -size 172x104 xc:none -fill '#FFFFFF30' -draw "polygon 0,0 86,0 36,90 0,90" \) -compose over -composite \
+  \( -size 152x90 xc:black -fill white -draw "roundrectangle 0,0 151,89 12,12" \) \
   -alpha off -compose CopyOpacity -composite "$WORK/finder.png"
 
 # The logo cut round.
@@ -55,35 +55,34 @@ magick "$LOGO" -resize ${D}x${D}^ -gravity center -extent ${D}x${D} \
 # Glass over the logo: darker toward the rim, a bright crescent top left,
 # a faint one bottom right.
 magick -size ${D}x${D} radial-gradient:'#00000000'-'#000000B0' \
-  \( -size ${D}x${D} xc:none -fill '#FFFFFF' -draw "ellipse $((R - 50)),$((R - 70)) $((R - 46)),$((R - 70)) 0,360" \
-     \( -size ${D}x${D} xc:none -fill '#FFFFFF' -draw "ellipse $((R - 14)),$((R - 22)) $((R - 22)),$((R - 46)) 0,360" \) \
+  \( -size ${D}x${D} xc:none -fill '#FFFFFF' -draw "ellipse $((R - 62)),$((R - 86)) $((R - 58)),$((R - 86)) 0,360" \
+     \( -size ${D}x${D} xc:none -fill '#FFFFFF' -draw "ellipse $((R - 18)),$((R - 28)) $((R - 28)),$((R - 58)) 0,360" \) \
      -compose DstOut -composite -blur 0x9 -channel A -evaluate multiply 0.6 +channel \) -compose over -composite \
-  \( -size ${D}x${D} xc:none -fill '#FFFFFF' -draw "ellipse $((R + 86)),$((R + 96)) 46,30 0,360" \
+  \( -size ${D}x${D} xc:none -fill '#FFFFFF' -draw "ellipse $((R + 106)),$((R + 118)) 56,36 0,360" \
      -blur 0x20 -channel A -evaluate multiply 0.16 +channel \) -compose over -composite \
   \( -size ${D}x${D} xc:none -fill white -draw "circle $R,$R $R,1" \) \
   -compose DstIn -composite "$WORK/glass.png"
 
 magick "$WORK/body.png" \
   "$WORK/glow.png" -compose over -composite \
-  -fill '#0A0A0B' -draw "roundrectangle 112,104 332,224 20,20" \
-  "$WORK/flash.png" -gravity northwest -geometry +124+116 -compose over -composite \
-  -fill '#0A0A0B' -draw "roundrectangle 694,86 918,236 26,26" \
-  -fill '#3C3C40' -draw "roundrectangle 700,92 912,230 22,22" \
-  -fill '#0A0A0B' -draw "roundrectangle 714,106 898,216 16,16" \
-  "$WORK/finder.png" -gravity northwest -geometry +720+109 -compose over -composite \
-  -fill '#1B1B1D' -draw "circle 150,$CY 150,$((CY - 44))" -draw "circle 874,$CY 874,$((CY - 44))" \
-  \( -size 1024x1024 xc:none -fill '#000000' -draw "circle $CX,$((CY + 14)) $CX,$((CY - 336))" -blur 0x22 \
+  -fill '#0A0A0B' -draw "roundrectangle 70,62 270,172 20,20" \
+  "$WORK/flash.png" -gravity northwest -geometry +82+74 -compose over -composite \
+  -fill '#0A0A0B' -draw "roundrectangle 756,50 958,184 26,26" \
+  -fill '#3C3C40' -draw "roundrectangle 762,56 952,178 22,22" \
+  -fill '#0A0A0B' -draw "roundrectangle 774,68 940,166 16,16" \
+  "$WORK/finder.png" -gravity northwest -geometry +781+72 -compose over -composite \
+  \( -size 1024x1024 xc:none -fill '#000000' -draw "circle $CX,$((CY + 14)) $CX,$((CY - 412))" -blur 0x22 \
      -channel A -evaluate multiply 0.7 +channel \) -compose over -composite \
-  -fill '#0C0C0D' -draw "circle $CX,$CY $CX,$((CY - 338))" \
+  -fill '#0C0C0D' -draw "circle $CX,$CY $CX,$((CY - 414))" \
   \( -size 1024x1024 gradient:'#6A6A70'-'#1C1C1F' \
-     \( -size 1024x1024 xc:black -fill white -draw "circle $CX,$CY $CX,$((CY - 330))" \) \
+     \( -size 1024x1024 xc:black -fill white -draw "circle $CX,$CY $CX,$((CY - 404))" \) \
      -alpha off -compose CopyOpacity -composite \) -compose over -composite \
   \( -size 1024x1024 gradient:'#141416'-'#3E3E43' \
-     \( -size 1024x1024 xc:black -fill white -draw "circle $CX,$CY $CX,$((CY - 304))" \) \
+     \( -size 1024x1024 xc:black -fill white -draw "circle $CX,$CY $CX,$((CY - 372))" \) \
      -alpha off -compose CopyOpacity -composite \) -compose over -composite \
-  -fill '#070708' -draw "circle $CX,$CY $CX,$((CY - 268))" \
-  -fill '#2A2A2E' -draw "circle $CX,$CY $CX,$((CY - 244))" \
-  -fill '#070708' -draw "circle $CX,$CY $CX,$((CY - 238))" \
+  -fill '#070708' -draw "circle $CX,$CY $CX,$((CY - 330))" \
+  -fill '#2A2A2E' -draw "circle $CX,$CY $CX,$((CY - 302))" \
+  -fill '#070708' -draw "circle $CX,$CY $CX,$((CY - 295))" \
   "$WORK/logo.png" -gravity northwest -geometry +$((CX - R))+$((CY - R)) -compose over -composite \
   "$WORK/glass.png" -gravity northwest -geometry +$((CX - R))+$((CY - R)) -compose over -composite \
   -alpha off "$OUT"
