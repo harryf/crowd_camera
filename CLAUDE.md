@@ -49,6 +49,7 @@ swift run camlab wear <photo>...                # comedian mode: how alike the p
 swift run camlab learn lab-out/shows/*          # per show: photos by trigger and their fate, passed over, near misses, score against the verdicts
 scripts/install.sh                                # build, sign, install on the plugged in iPhone
 scripts/selftest.sh [comedian|crowd] [aim [back]]|crowd] [aim]              # phone unlocked: start a show, stop at 4 s, print stop time, screen stalls and what was written for learning
+scripts/selftest.sh probe [cams]                  # phone unlocked: one camera call at a time, or every camera alone; says if the screen is being recorded or mirrored (which blanks the camera on iOS 27)
 scripts/icon.sh <logo.png>                        # draw the app icon again from the round logo, 1000 px or more (ImageMagick)
 scripts/tour.sh [folder]                          # phone unlocked: a picture of every screen with made-up shows, copied to lab-out/tour
 
@@ -100,37 +101,19 @@ I can run the tests, the lab, an iOS compile, an install and a launch (`xcrun de
 
 ## State on 12 December 2026
 
-### OPEN FAULT: the camera of the iPhone 18 Pro goes black, system-wide (12 Dec, 16:25)
+### The 18 Pro's black camera (12 Dec): screen sharing from Xcode's Device Hub
 
-Research this before any other work on the 18 Pro. Nothing is fixed.
+On 12 December the 18 Pro's live picture went black in Aim, then in crowd mode, then in Apple's Camera, until a restart. The cause was not the app. Xcode's Device Hub on the Mac was sharing the phone's screen, and iOS 27 on that phone hands every camera client blank pictures while the screen is recorded or mirrored. Harry stopped the sharing in Device Hub at 16:45 and the picture came back ("that was the problem it seems"). A lens check with the sharing off has not been run yet (phone was locked): `ISA.md` C151.
 
-What Harry saw: on the 18 Pro the live picture is black after "Aim at the stage", then also in crowd mode, then in Apple's own Camera app. He restarted the phone: the camera worked "for a moment" in Aim, went black again, and was then dead everywhere, Apple's Camera included, until the next restart. The 15 Pro Max (iOS 26) is fine on the same build.
+How it was found, for next time:
 
-What is known:
+- `scripts/selftest.sh probe` (`App/Shared/Probe.swift`): a bare session, then one camera call at a time, with the frames read after each. It was FLAT from the first frame on a freshly restarted phone, so no setting of ours was involved.
+- `scripts/selftest.sh probe cams`: every camera alone. All seven, front included, were FLAT on the 18 Pro and live on the 15 Pro Max. The first line prints `screen being recorded or mirrored` (`UIScreen.isCaptured`): true on the 18 Pro, false on the 15.
+- The signature: every pixel one constant value (16 or 30) with no noise, while the exposure meter still reads a normally lit room, and no interruption or error from the session. A covered lens or a dead sensor reads "far too dark".
 
-- Aim worked on the 18 Pro at first (0.9.5 at 15:03, 0.9.6 at 15:14 gave real room pictures in a show). The black was first reported at about 15:50, on 0.10.0.
-- While black, the session says running, the preview layer says enabled, active and `isPreviewing`, the exposure meter moves, yet video frames are exactly code 16 with no noise and a `.speed` photo is a 12 KB black file. A `.balanced` photo still had sensor noise.
-- Builds 0.9.5, 0.9.6 and 0.10.0, installed in turn on the phone while it was in the black state, all gave the same flat frame. So once it is black, the version no longer matters: the state sits in the phone, and only a restart clears it.
-- The lens direction during those runs is unknown (the phone may have lain on its back). Harry's eyes are the reliable evidence.
-- Not the cause by test, but only tested when the phone was already black: the exposure signal setting off, the shutter sound setting off, the microphone on before aiming.
+Cleared by this: the iOS 27 exposure signals, the zoom to 8x, the shutter sound setting, the welcome screen, the self-test exits. That iOS 27 blanks the camera during screen capture is inferred from these readings; nothing written about it was found. Not explained: why Apple's Camera went black only after our app had run.
 
-Suspects, all unproven. Something the app does shortly after the camera starts breaks the phone's camera service:
-
-1. The iOS 27 calls added in 0.9.6 (`Camera.tune`): `automaticallyEnablesExposureSignals = false` and `enabledExposureSignals`. They touch the new moving aperture. Only this phone runs that code.
-2. Zoom on this phone: `Lenses` gives comedian mode a reach of 8 (4x lens plus sensor crop), the self-test's `sharp` series went to 16x, and the auto zoom moves during Aim.
-3. Calls made right after start in both Aim and a show: `setShutter` (`activeMaxExposureDuration`), `setPhotoWidth` (`maxPhotoDimensions` on a running session), the 15 frames a second limit, the video frame output switched on.
-4. About fifteen self-test runs ended with `exit(0)` while the camera was live, and three builds were installed over each other.
-5. A fault of the phone itself (the aperture blades are new hardware). If Apple's Camera goes black after a restart without IYF Cam ever being opened, it is this.
-
-How to research it:
-
-- After a restart, first leave IYF Cam closed and use Apple's Camera for a few minutes, zooming through all lenses. Black without our app means suspect 5.
-- Then a stepped self-test, phone standing and facing a lit room: start the session with nothing set, grab a frame, then apply one call at a time (tune without the iOS 27 block, the iOS 27 block, shutter, photo width, frame output, each zoom stop) with a frame grab and its spread after each. The step after which the frame goes flat is the cause. `SelfTest` already has the frame grab (`aim.jpg` in `Documents/sharp`), `Camera.sight` and `look`.
-- Watch the phone's log during that run for the camera service crashing or complaining (Console.app with the phone plugged in, or `log collect --device`).
-- Look up the iOS 27 exposure signal and lens aperture API (the header is in the Xcode SDK, `AVCaptureDevice.h`) and search for reports of the camera going black on the 18 Pro. My knowledge of iOS 27 and this phone comes only from that header and Harry's paste.
-- Until it is found, a safe step is a build that skips the iOS 27 block and caps the zoom at the lens switch-overs on that phone, to see whether the fault stays away.
-
-Tools from this hunt: `scripts/selftest.sh comedian aim [back] [lenses] [mic]` and `comedian grab` (frames and photos into `Documents/sharp` on the phone; copy them with `devicectl device copy from`). A scratch bisect script (worktree per commit plus a frame grab) lived in the session scratchpad and is gone after a restart; it is ten lines to write again. `scripts/install.sh` now stops when the build fails; before, it installed the old app and said "Installed".
+Rules from it: before blaming the camera, run `probe cams` and read the first line. Do not watch a phone through Device Hub (or any mirroring or screen recording) while testing the camera. A measurement with spread 0.0 is blanking, not darkness.
 
 The app is also on Harry's iPhone 18 Pro since 12 December 2026 (same build, 0.9.5). With both phones plugged in, `install.sh`, `selftest.sh`, `pull.sh` and `tour.sh` take the first iPhone that `devicectl` lists, which was the 18 Pro: set `DEVICE=<id>` to choose. The self-test prints a `gear` report (`Camera.gear`): lenses, zoom steps, photo sizes, aperture, exposure signals, what the photo output has switched on. Read on both phones 12 Dec: the 18 Pro has its long lens at 4x (15 Pro Max: 5x), 48 megapixel sensors behind all three lenses (15: main lens only), a main lens aperture from f/1.48 to f/4 that the system moves by itself (iOS 27 API in `AVCaptureDevice.h`), five exposure signals all on by default, and a balanced photo in about 0.25 s (15: 0.4 to 0.8 s). Version 0.9.6 makes the app read the phone and hard code no model: `Lenses` (CamCore, tested) is filled by `Camera.lenses` from the lens switch-overs and `secondaryNativeResolutionZoomFactors`, and gives the zoom menu and comedian mode's longest zoom (15 Pro Max: 0.5, 1, 2, 5; 18 Pro: 0.5, 1, 2, 4, 8, both read on the phones). On iOS 27 with exposure signals on offer, `Camera.tune` keeps only motion and flicker (seen set on the 18 Pro). `Camera.kit` puts stops, reach, aperture and signals into the settings line. `scripts/selftest.sh comedian sharp` shoots at the last two stops and at twice the reach into `Documents/sharp` on the phone; the one run so far was in the dark (black photos), so whether 8x on the 18 Pro is truly sharper than 4x enlarged is not shown (`ISA.md` C141).
 
