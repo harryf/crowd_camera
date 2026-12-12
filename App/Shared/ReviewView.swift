@@ -197,13 +197,14 @@ struct ReviewView: View {
     @State private var sharing: Shared?
     @State private var askDelete = false
     @State private var askDeletePicked = false
+    @State private var askDropStudy = false
     @State private var place = ""
     @State private var lookOpen = false
     @State private var picking = false
     @State private var picked: Set<String> = []
     @State private var opened: String?
 
-    struct Shared: Identifiable { let id = UUID(); let urls: [URL]; let whole: Bool }
+    struct Shared: Identifiable { let id = UUID(); let urls: [URL]; let whole: Bool; var ids: [String] = []; var study = false }
 
     private var show: ShowRecord? { store.show(showID) }
 
@@ -243,6 +244,17 @@ struct ReviewView: View {
             }
             ToolbarItem(placement: closes ? .cancellationAction : .primaryAction) {
                 Menu {
+                    if let show, store.hasStudy(show), running.current != showID {
+                        Button {
+                            Task {
+                                if let zip = await handover.study(showID) { sharing = Shared(urls: [zip], whole: false, study: true) }
+                            }
+                        } label: { Label("Send learning data", systemImage: "chart.xyaxis.line") }
+                            .disabled(handover.busy)
+                        Button(role: .destructive) { askDropStudy = true } label: {
+                            Label("Delete learning data", systemImage: "eraser")
+                        }
+                    }
                     Button(role: .destructive) { askDelete = true } label: { Label("Delete show", systemImage: "trash") }
                         .disabled(running.current == showID)
                 } label: {
@@ -259,6 +271,11 @@ struct ReviewView: View {
         } message: {
             Text(show.map(Farewell.detail) ?? "")
         }
+        .confirmationDialog("Delete this show's learning data?", isPresented: $askDropStudy, titleVisibility: .visible) {
+            Button("Delete learning data", role: .destructive) { if let show { store.dropStudy(show) } }
+        } message: {
+            Text("The small copies of every shot, the pictures of the room and the readings go. The photos and the log stay.")
+        }
         .confirmationDialog("Delete \(Plural.of(picked.count, "photo")) from this show?", isPresented: $askDeletePicked,
                             titleVisibility: .visible) {
             Button("Delete \(Plural.of(picked.count, "photo"))", role: .destructive) {
@@ -270,7 +287,14 @@ struct ReviewView: View {
             Text("They go from the phone. Copies already shared or in Photos stay.")
         }
         .sheet(item: $sharing) { shared in
-            ShareSheet(items: shared.urls) { sent in if sent { handover.sent(showID, whole: shared.whole) } }
+            ShareSheet(items: shared.urls) { sent in
+                guard sent else { return }
+                if shared.study {
+                    if let show { store.note(show, "study_sent") }
+                } else {
+                    handover.sent(showID, whole: shared.whole, ids: shared.ids)
+                }
+            }
         }
     }
 
@@ -311,7 +335,7 @@ struct ReviewView: View {
                 BigButton(title: "Share all", icon: "square.and.arrow.up", height: 50) {
                     Task {
                         let urls = await handover.files(show.id)
-                        if !urls.isEmpty { sharing = Shared(urls: urls, whole: true) }
+                        if !urls.isEmpty { sharing = Shared(urls: urls, whole: true, ids: show.photos.map(\.id)) }
                     }
                 }
                 BigButton(title: show.saved.isEmpty ? "To Photos" : "Again", icon: "square.and.arrow.down",
@@ -439,7 +463,7 @@ struct ReviewView: View {
             BigButton(title: "Share", icon: "square.and.arrow.up", on: !picked.isEmpty && !handover.busy, height: 46) {
                 Task {
                     let urls = await handover.files(show.id, only: picked)
-                    if !urls.isEmpty { sharing = Shared(urls: urls, whole: picked.count == show.photos.count) }
+                    if !urls.isEmpty { sharing = Shared(urls: urls, whole: picked.count == show.photos.count, ids: Array(picked)) }
                 }
             }
             BigButton(title: "Delete", icon: "trash", kind: .danger, on: !picked.isEmpty && !handover.busy, height: 46) {
@@ -452,9 +476,12 @@ struct ReviewView: View {
 
     private func remove(_ ids: Set<String>, from show: ShowRecord) {
         var edited = show
+        let gone = show.photos.filter { ids.contains($0.id) }
         edited.photos.removeAll { ids.contains($0.id) }
         store.erase(Array(ids), in: show)
         store.save(edited)
+        store.note(show, "deleted", ["ids": gone.map(\.id), "scores": gone.map { ($0.score * 100).rounded() / 100 }],
+                   live: running.current == show.id)
     }
 }
 
@@ -493,6 +520,12 @@ struct Tile: View {
             .overlay(alignment: .bottomTrailing) {
                 if photo.look != nil {
                     Image(systemName: "wand.and.stars").font(.caption2.weight(.bold)).foregroundStyle(Brand.yellow)
+                        .padding(5).background(Brand.glass, in: Circle()).padding(5)
+                }
+            }
+            .overlay(alignment: .topLeading) {
+                if photo.liked == true {
+                    Image(systemName: "heart.fill").font(.caption2.weight(.bold)).foregroundStyle(Brand.redSoft)
                         .padding(5).background(Brand.glass, in: Circle()).padding(5)
                 }
             }
@@ -566,6 +599,7 @@ struct PhotoPager: View {
     @State private var sharing: ReviewView.Shared?
     @EnvironmentObject private var store: ShowStore
     @EnvironmentObject private var handover: Handover
+    @EnvironmentObject private var running: Show
     @Environment(\.dismiss) private var dismiss
     @Environment(\.verticalSizeClass) private var tallness
 
@@ -595,7 +629,7 @@ struct PhotoPager: View {
             .navigationBarTitleDisplayMode(.inline)
             .sheet(isPresented: $lookOpen) { lookSheet(show, photo) }
             .sheet(item: $sharing) { shared in
-                ShareSheet(items: shared.urls) { sent in if sent { handover.sent(showID, whole: shared.whole) } }
+                ShareSheet(items: shared.urls) { sent in if sent { handover.sent(showID, whole: shared.whole, ids: shared.ids) } }
             }
         } else {
             EmptyState(icon: "photo", title: "Gone", text: "This photo is no longer on the phone.")
@@ -609,10 +643,18 @@ struct PhotoPager: View {
                 RoundIcon(icon: "square.and.arrow.up", label: "Share this photo") {
                     Task {
                         let urls = await handover.files(show.id, only: [photo.id])
-                        if !urls.isEmpty { sharing = .init(urls: urls, whole: show.photos.count == 1) }
+                        if !urls.isEmpty { sharing = .init(urls: urls, whole: show.photos.count == 1, ids: [photo.id]) }
                     }
                 }
                 .disabled(handover.busy)
+                RoundIcon(icon: photo.liked == true ? "heart.fill" : "heart",
+                          label: photo.liked == true ? "Take the like back" : "Like this photo",
+                          tone: photo.liked == true ? .bad : .plain) {
+                    let liked = photo.liked != true
+                    change(show, photo) { $0.liked = liked ? true : nil }
+                    store.note(show, liked ? "liked" : "unliked", ["ids": [photo.id], "score": (photo.score * 100).rounded() / 100],
+                               live: running.current == show.id)
+                }
                 Spacer()
                 if tallness == .compact {
                     factLine(photo, in: show)
@@ -634,6 +676,8 @@ struct PhotoPager: View {
                     edited.photos.removeAll { $0.id == photo.id }
                     store.erase([photo.id], in: show)
                     store.save(edited)
+                    store.note(show, "deleted", ["ids": [photo.id], "scores": [(photo.score * 100).rounded() / 100]],
+                               live: running.current == show.id)
                     if let next { at = next } else { dismiss() }
                 }
             }

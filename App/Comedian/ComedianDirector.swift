@@ -37,6 +37,13 @@ final class ComedianDirector: Director {
     /// pictures without a face, the allowance does the choosing.
     private let floor = 0.08
 
+    var lines: [String: Any] {
+        ["floor": floor, "keep_each": each, "steady_every": steadyEvery, "gesture_on": gesture.on, "gesture_off": gesture.off,
+         "gesture_rest": gesture.rest, "acts_same": acts.same, "acts_other": acts.other, "acts_gap": acts.gap,
+         "acts_window": acts.window, "looks_per_second": 3, "zoom_pause": 1.5, "stage_x": stage.x, "stage_y": stage.y,
+         "stage_marked": stage.marked]
+    }
+
     private var each: Int { max(1, UserDefaults.standard.object(forKey: "keepEach") as? Int ?? 4) }
     private var steadyEvery: Double { Double(UserDefaults.standard.object(forKey: "steadyEvery") as? Int ?? 20) }
 
@@ -101,6 +108,8 @@ final class ComedianDirector: Director {
             }
         }
         sight.word = ready ? (who.map { "Comedian \($0)" } ?? "On stage") : "Stage empty"
+        sight.study = ["energy": (glimpse.energy * 100).rounded() / 100, "like": (acts.likeness * 100).rounded() / 100,
+                       "act": Double(acts.current ?? 0), "acts": Double(acts.count)]
         tell(sight)
     }
 

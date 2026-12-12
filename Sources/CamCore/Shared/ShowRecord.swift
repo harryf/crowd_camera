@@ -79,6 +79,8 @@ public struct PhotoRecord: Codable, Identifiable, Sendable, Equatable {
     /// What set the camera off. Nil in crowd shows, where it was a laugh
     /// or a hand.
     public var cue: Cue?
+    /// Marked in the review as one worth posting. The lab learns from it.
+    public var liked: Bool?
 
     public init(id: String, laugh: Int, taken: Date, score: Double, laughing: Int, faces: [FaceBox],
                 look: Look? = nil, stars: [Int]? = nil, position: Int? = nil, tilt: Double? = nil,

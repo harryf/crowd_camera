@@ -1,6 +1,6 @@
 ---
 phase: climbing
-progress: 66/111
+progress: 74/125
 task: iPhone app photographing comedy shows: the laughing audience (built), the comedian (next)
 slug: crowd-camera
 project: crowd-camera
@@ -151,9 +151,22 @@ Round 6 (11 Dec, evening), Harry: "If a show folder is created but contains no i
 - [ ] C104: Two people in different clothes get two numbers; the first one coming back gets theirs again. Probe: Harry's test.
 - [ ] C105: No photos with the stage empty or music playing. Probe: Harry's test.
 - [ ] C106: Under stage light the face is exposed right and 1/120 s is not too dark for the long lens. Probe: a real show.
+- [x] C107: Every Start and Resume writes a `settings` line with the app version, the phone, the settings and the lines in the code that can be turned. Probe: self-test on the phone prints the field count.
+- [x] C108: A laugh or cue that leads to no photo leaves a `passed` line with the reason. Probe: `Passed` tests; read of `Show.heard` and `Show.saw`.
+- [x] C109: Every sound reading is kept in the lab's own format, with the line and what held laughs back. Probe: test of the row; self-test counts readings on the phone; `camlab replay` reads the file.
+- [x] C110: Comedian mode keeps every look at the stage. Probe: self-test counts lines on the phone.
+- [x] C111: A picture of the room is kept every 5 s. Probe: self-test counts pictures on the phone.
+- [ ] C112: A small copy of every shot of a burst is kept, kept photo or not. Probe: pull of a show with a burst.
+- [ ] C113: The heart, a delete and a share in the review each leave a line in the show's log. Probe: Harry's taps, then a pull.
+- [ ] C114: "Send learning data" hands a zip without the photos to the share sheet; "Delete learning data" removes the small pictures and readings and keeps photos and log. Probe: Harry's taps.
+- [x] C115: `scripts/pull.sh` copies shows from the phone into `lab-out/shows`. Probe: run on the phone's three shows.
+- [x] C116: `camlab learn` reports photos by trigger and fate, what was passed over, near misses and the agreement of score and verdict. Probe: `Study` tests; a run on a made-up show.
+- [ ] C117: The learning data of a two hour show stays under about 300 MB and the battery lasts the show with it on. Probe: a real show's folder size and health lines.
+- [ ] C118: After a real show, `camlab learn` gives a figure that leads to a changed line. Probe: the first tuned release.
 - [x] A6: A mode that is not built can be neither chosen nor started. Probe: `Mode.ready` test; rg for a mode picker in `App/`.
 - [x] A4: Anti: the app only reads the calendar. It never writes, changes or deletes an event. Probe: rg for writes on the event store.
 - [x] A5: Anti: a folder that holds photos is never deleted without Harry confirming. Probe: read of every `store.delete` call.
+- [x] A7: Anti: learning data never enters the repo or the page. Probe: `lab-out/` in `.gitignore`; `git status` after a pull shows nothing new.
 
 ## Not yet specified
 
@@ -266,8 +279,11 @@ Round 6 (11 Dec, evening), Harry: "If a show folder is created but contains no i
 - C100: the earlier tests pass; `scripts/selftest.sh`: Stop after 11 ms, longest stall 190 ms; xcodebuild BUILD SUCCEEDED with no warning from our code.
 - C101 to C106: not seen. The tour shows no live picture and the phone lay on a desk.
 - 12 Dec 13:00, Harry's first home test (30 s, daylight, phone upright, no stage mark), show folder copied from the phone and read: one photo, on the 20 s line, upright, 3024 by 4032, face box and close frame on the person (so the turn between sensor and upright picture holds for capture), zoom went 1, 1.3, 2.7, close cut 1,164 px tall. Faults found: the only person was named comedian-02; the wide cut was dropped (score 0.14 under the floor of 0.15, close 0.18). Fixed in 0.8.1: numbers come with the first kept photo (`Billing`), clothing is not read for 1.5 s after a zoom move, floor 0.08, burst log carries `act` and `acts`. `camlab stage` on that photo gives the same scores; both cuts read by eye. Why a second act was counted is not known (the log had no act line). C101 to C105 stay open: the live frame, a gesture photo and two people are not seen.
+- 12 Dec 14:00, learning data (0.9.0): `scripts/test.sh` 122 tests in 24 suites pass (8 new in `StudyTests`); xcodebuild with no warning from our code; installed, `devicectl` lists 0.9.0 (13). Self-test on the phone, crowd: `settings` line with 40 fields, 9 sound readings, 1 room picture, Stop in 13 ms, longest stall 165 ms. Comedian: 53 fields, 9 readings, 9 looks, 1 room picture, Stop in 10 ms. First run showed 0 sound readings: rows were only written once the show was running, fixed to write while framing too. `scripts/pull.sh` listed and copied the phone's three shows; `camlab learn` read them (all from before 0.9.0) and a made-up 0.9.0 show; `camlab replay` read a `sound-1.csv`. Not seen: C112 to C114, C117, C118.
 
 ## Remaining Work
+
+- Learning data (0.9.0): Harry's next home test should end with a pull; then C112 to C114. Sizes and battery (C117) need a real show.
 
 - First install and a living room test (C9 to C13, C15), then a real show (C14, C16).
 - Tune thresholds from the first show's `log.jsonl` and `room.m4a`.

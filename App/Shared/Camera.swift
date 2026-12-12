@@ -35,6 +35,14 @@ final class Camera: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputSampl
     /// Touched on `queue` only.
     private var watching = false
 
+    // A small picture of the room now and then, for learning after the show.
+    /// Touched on frameQueue only.
+    private var onStill: (@Sendable (CVPixelBuffer, CGImagePropertyOrientation) -> Void)?
+    private var stillEvery = 5.0
+    private var lastStill = 0.0
+    /// Touched on `queue` only.
+    private var tapping = false
+
     /// The live picture on the screen, for turning taps into places in the
     /// picture and back. Main thread only.
     weak var preview: AVCaptureVideoPreviewLayer?
@@ -164,7 +172,25 @@ final class Camera: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputSampl
         queue.async {
             self.watching = false
             let sampling = self.frameQueue.sync { () -> Bool in self.onFrame = nil; return self.sampling }
-            if !sampling { self.frames.connection(with: .video)?.isEnabled = false }
+            if !sampling, !self.tapping { self.frames.connection(with: .video)?.isEnabled = false }
+        }
+    }
+
+    /// Hands a frame of the live picture to `keep` every `seconds`, on the
+    /// camera's frame thread, until `untap`.
+    func tap(every seconds: Double, _ keep: @escaping @Sendable (CVPixelBuffer, CGImagePropertyOrientation) -> Void) {
+        queue.async {
+            self.tapping = true
+            self.frameQueue.sync { self.stillEvery = seconds; self.lastStill = 0; self.onStill = keep }
+            self.frames.connection(with: .video)?.isEnabled = true
+        }
+    }
+
+    func untap() {
+        queue.async {
+            self.tapping = false
+            let sampling = self.frameQueue.sync { () -> Bool in self.onStill = nil; return self.sampling }
+            if !sampling, !self.watching { self.frames.connection(with: .video)?.isEnabled = false }
         }
     }
 
@@ -264,13 +290,13 @@ final class Camera: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputSampl
         return await onQueue { () -> [CGRect] in
             guard self.look == mine else { return [] }
             let found = self.frameQueue.sync { () -> [CGRect] in self.sampling = false; return self.seen }
-            if !self.watching { self.frames.connection(with: .video)?.isEnabled = false }
+            if !self.watching, !self.tapping { self.frames.connection(with: .video)?.isEnabled = false }
             return found
         }
     }
 
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
-        guard sampling || onFrame != nil else { return }
+        guard sampling || onFrame != nil || onStill != nil else { return }
         frameCount += 1
         guard let pixels = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
         let orientation: CGImagePropertyOrientation
@@ -281,6 +307,13 @@ final class Camera: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputSampl
         default: orientation = .right
         }
         if let onFrame, frameCount % every == 0 { onFrame(pixels, orientation) }
+        if let onStill {
+            let now = CACurrentMediaTime()
+            if now - lastStill >= stillEvery {
+                lastStill = now
+                onStill(pixels, orientation)
+            }
+        }
         // About one look a second at 15 frames a second.
         guard sampling, frameCount % 15 == 1 else { return }
         let request = VNDetectFaceRectanglesRequest()

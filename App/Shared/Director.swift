@@ -21,6 +21,8 @@ protocol Director: AnyObject {
     var stage: Stage { get set }
     /// The slowest shutter allowed, as a part of a second (60 is 1/60 s).
     var shutter: Int32 { get }
+    /// The lines this mode decides by, for the first note of a show's log.
+    var lines: [String: Any] { get }
     /// What was learned about the picture no longer holds: a new show, the
     /// end of a pause, or the phone in a new place. `photos` is what the
     /// show already has.
@@ -68,6 +70,11 @@ struct Verdict {
     var log: [String: Any] = [:]
 }
 
+extension Verdict {
+    /// The kept photos' scores, in the order of `picks`.
+    var keptScores: [Double] { picks.map { ($0.score * 100).rounded() / 100 } }
+}
+
 /// What a mode that follows its subject sees, a few times a second.
 struct Sight {
     /// The subject in the upright picture, 0 to 1, origin top left.
@@ -78,6 +85,8 @@ struct Sight {
     var cue: Cue?
     /// The mode wants this zoom, when the zoom is left to it.
     var fit: Double?
+    /// What the mode measured in this look, for the show's notes.
+    var study: [String: Double] = [:]
 }
 
 enum Directors {

@@ -189,6 +189,82 @@ func replay(_ args: [String]) throws {
     print("\(files.count) files, \(Int(seconds / 60)) min: \(total) laughs, \(total - totalBlocked) with the music gate (\(totalBlocked) held back, about \(totalLate) of them after the first two minutes); music or its tail for \(Int(musicSeconds)) s")
 }
 
+/// Reads shows pulled from the phone (`scripts/pull.sh`) and says what the
+/// app did, what it turned down and how its scores sit with the verdicts
+/// given in the review.
+func learn(_ args: [String]) throws {
+    let folders = args.filter { !$0.hasPrefix("--") }
+    guard !folders.isEmpty else { throw LabError.usage("learn <show folder>...") }
+    func pct(_ x: Double) -> String { "\(Int((x * 100).rounded()))%" }
+    func two(_ x: Double) -> String { "\((x * 100).rounded() / 100)" }
+    func mean(_ xs: [Double]) -> String { xs.isEmpty ? "none" : two(xs.reduce(0, +) / Double(xs.count)) }
+    var allWanted: [Double] = [], allUnwanted: [Double] = []
+    for folder in folders {
+        let root = URL(fileURLWithPath: folder)
+        guard let log = try? String(contentsOf: root.appendingPathComponent("log.jsonl"), encoding: .utf8) else {
+            print("\(root.lastPathComponent): no log.jsonl"); continue
+        }
+        let events = Study.events(log)
+        let settings = events.first { $0.kind == "settings" }
+        let mode = settings?.text("mode") ?? events.first { $0.kind == "start" }?.text("mode") ?? "crowd"
+        let version = settings.map { "\($0.text("version") ?? "?") (\($0.text("build") ?? "?")) on \($0.text("phone") ?? "?")" } ?? "before 0.9.0, no settings line"
+        print("\n== \(root.lastPathComponent): \(mode), \(version)")
+        let bursts = events.filter { $0.kind == "burst" }
+        let shots = bursts.reduce(0) { $0 + Int($1.number("shots") ?? 0) }
+        let laughs = events.filter { $0.kind == "laugh" }.count
+        print("laughs \(laughs), bursts \(bursts.count), shots \(shots), starts \(events.filter { $0.kind == "start" }.count), moved \(events.filter { $0.kind == "moved" }.count)")
+        let fates = Study.fates(events)
+        if fates.isEmpty {
+            print("no kept photos named in the log (a show from before 0.9.0 names none)")
+        } else {
+            print("cue        kept  weeded  deleted  liked  shared  stayed  mean score")
+            for cue in ["laugh", "gesture", "steady", "hand"] {
+                let mine = fates.filter { $0.cue == cue }
+                guard !mine.isEmpty else { continue }
+                func n(_ test: (Study.Fate) -> Bool) -> String { "\(mine.filter(test).count)" }
+                print([cue.padding(toLength: 10, withPad: " ", startingAt: 0), "\(mine.count)".padding(toLength: 5, withPad: " ", startingAt: 0),
+                       n(\.pruned).padding(toLength: 7, withPad: " ", startingAt: 0), n(\.deleted).padding(toLength: 8, withPad: " ", startingAt: 0),
+                       n(\.liked).padding(toLength: 6, withPad: " ", startingAt: 0), n(\.shared).padding(toLength: 7, withPad: " ", startingAt: 0),
+                       n(\.stayed).padding(toLength: 7, withPad: " ", startingAt: 0), mean(mine.map(\.score))].joined(separator: " "))
+            }
+            // The person's word: liked, or shared when nothing was liked, against deleted by hand.
+            let liked = fates.filter(\.liked)
+            let wanted = (liked.isEmpty ? fates.filter { $0.shared && !$0.deleted } : liked).map(\.score)
+            let unwanted = fates.filter(\.deleted).map(\.score)
+            allWanted += wanted; allUnwanted += unwanted
+            print("verdict: \(liked.isEmpty ? "shared" : "liked") \(wanted.count) (mean score \(mean(wanted))), deleted by hand \(unwanted.count) (mean score \(mean(unwanted)))")
+            if let share = Study.agreement(wanted: wanted, unwanted: unwanted) {
+                print("the score ranks a wanted photo over a deleted one in \(pct(share)) of pairs (50% is a coin)")
+            }
+        }
+        let passed = Study.tally(events, kind: "passed", by: "why")
+        if !passed.isEmpty { print("passed over: " + passed.map { "\($0.name) \($0.count)" }.joined(separator: ", ")) }
+        let items = (try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []
+        var rows: [Study.Heard] = []
+        for name in items.sorted() where name.hasPrefix("sound-") && name.hasSuffix(".csv") {
+            rows += Study.heard((try? String(contentsOf: root.appendingPathComponent(name), encoding: .utf8)) ?? "")
+        }
+        if !rows.isEmpty {
+            let held = rows.filter(\.held).count, moving = rows.filter(\.moving).count
+            let lines = rows.map(\.line)
+            print("sound: \(rows.count) readings, line \(two(lines.min() ?? 0)) to \(two(lines.max() ?? 0)), music held \(pct(Double(held) / Double(rows.count))), moving \(pct(Double(moving) / Double(rows.count)))")
+            let near = Study.nearMisses(rows)
+            if !near.isEmpty {
+                print("near misses (a swell of 75% of the line or more, no laugh within 5 s): \(near.count)")
+                print("  " + near.prefix(20).map { "\($0.clock) \(two($0.peak))/\(two($0.line))" }.joined(separator: "  "))
+                print("  look at frames/w-<HHmmss>.jpg near those times")
+            }
+        }
+        let frames = (try? FileManager.default.contentsOfDirectory(atPath: root.appendingPathComponent("frames").path)) ?? []
+        if !frames.isEmpty {
+            print("frames: \(frames.filter { $0.hasPrefix("w-") }.count) of the room, \(frames.filter { $0.hasPrefix("b-") }.count) of shots (judge them again with camlab \(mode == "comedian" ? "stage" : "faces") <folder>/frames/b-*.jpg)")
+        }
+    }
+    if folders.count > 1, let share = Study.agreement(wanted: allWanted, unwanted: allUnwanted) {
+        print("\nall shows: the score ranks a wanted photo over a deleted one in \(pct(share)) of \(allWanted.count * allUnwanted.count) pairs")
+    }
+}
+
 /// Comedian mode on photos of a stage: who is found, what the photo is worth
 /// as a close and as a wide picture, and with --out the two cuts as files.
 func stage(_ args: [String]) throws {
@@ -248,7 +324,8 @@ do {
     case "auto": try auto(Array(arguments.dropFirst()))
     case "replay": try replay(Array(arguments.dropFirst()))
     case "stage": try stage(Array(arguments.dropFirst()))
-    default: throw LabError.usage("listen <audio> | replay <csv>... | auto <csv> | faces <image>... | look <photo> --out <file> | stage <image>... [--out <folder>] [--mark x,y]")
+    case "learn": try learn(Array(arguments.dropFirst()))
+    default: throw LabError.usage("listen <audio> | replay <csv>... | auto <csv> | faces <image>... | look <photo> --out <file> | stage <image>... [--out <folder>] [--mark x,y] | learn <show folder>...")
     }
 } catch LabError.usage(let text) {
     FileHandle.standardError.write("usage: camlab \(text)\n".data(using: .utf8)!)

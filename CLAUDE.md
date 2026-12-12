@@ -37,15 +37,17 @@ Harry has no paid Apple developer account. The app is signed with his free Apple
 ## Commands
 
 ```sh
-scripts/test.sh                                   # tests (114)
+scripts/test.sh                                   # tests (122)
 swift run camlab listen <audio> --csv out.csv   # laughs the phone would hear
 swift run camlab auto out.csv [--scale 0.6]     # replay the automatic level
 swift run camlab replay lab-out/corpus/*.csv --quiet   # automatic level and music gate over many recordings
 swift run camlab faces <photo>... --detail      # score photos
 swift run camlab look <photo> --out x.jpg       # finish a photo (crop, look, labels)
 swift run camlab stage <photo>... [--out dir] [--mark x,y]   # comedian mode: who is found, scores, the two cuts
+scripts/pull.sh [show id | --list]                # phone unlocked: copy shows into lab-out/shows (photos, log, readings, small pictures)
+swift run camlab learn lab-out/shows/*          # per show: photos by trigger and their fate, passed over, near misses, score against the verdicts
 scripts/install.sh                                # build, sign, install on the plugged in iPhone
-scripts/selftest.sh [comedian]                    # phone unlocked: start a show, stop at 4 s, print stop time and screen stalls
+scripts/selftest.sh [comedian|crowd]              # phone unlocked: start a show, stop at 4 s, print stop time, screen stalls and what was written for learning
 scripts/icon.sh <logo.png>                        # draw the app icon again from the round logo, 1000 px or more (ImageMagick)
 scripts/tour.sh [folder]                          # phone unlocked: a picture of every screen with made-up shows, copied to lab-out/tour
 
@@ -57,6 +59,8 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcodebuild \
 
 ## Rules for working here
 
+- Every decision leaves a line. A new trigger, gate or weeding rule logs both what it did and what it passed over (`passed` with a `why`), a new line in the code that can be turned goes into the `settings` log line (`Show.logSettings`, `Director.lines`), and a new thing the user can do to a photo in the review is noted with `store.note`. `Study` in CamCore reads all of it; keep the two in step.
+- Learning data (`frames/`, `sound-N.csv`, `looks-N.jsonl`) shows the audience. It lives in the show's folder and in `lab-out/shows` only, never in the repo, an issue, or the page.
 - Two modes, one show. `Show` runs the evening and knows nothing about faces or seats; what depends on the subject goes through the mode's `Director` (ready, watch, frame, judge, choose, weed). A new mode gets `Sources/CamCore/<Mode>/` for logic, `App/<Mode>/` for its director, a case in `Directors.make` and `built` in `Mode`. Widen the `Director` protocol when a mode needs a new question answered; do not put `if mode ==` into `Show`.
 - A mode that is not built cannot be started (`Mode.ready`) and is not offered on any screen. Both are built now.
 - A setting that differs by mode is stored under `Mode.key` (the zoom is). Comedian mode's own settings are `keepEach` and `steadyEvery`.
@@ -94,6 +98,8 @@ I can run the tests, the lab, an iOS compile, an install and a launch (`xcrun de
 - Ad results: `bun script/meta-insights.ts --days 90` in `~/Code/personal/inyourfacecomedy` (read only) writes `script/meta-out/insights-<date>.json`; ad pictures are in `meta-ads/creative/bank/<set>/<id>-post.png`, their photos named in `meta-ads/bank/*.yml`.
 
 ## State on 12 December 2026
+
+Version 0.9.0 adds the learning data (Harry: both modes rest on guesses, the app must record enough to learn from). A show keeps `settings` and `passed` lines, ids and scores of kept and weeded photos, every sound reading (`sound-N.csv`, lab format), every look at the stage (`looks-N.jsonl`), a small copy of every burst shot and a picture of the room every 5 s (`frames/`), and the review's verdicts (heart, delete, share). `scripts/pull.sh` and `camlab learn` read it; "Send learning data" zips it for AirDrop. Self-test on the phone in both modes: settings line, sound readings, looks and a room picture were written. Not seen: burst copies on the phone, the heart, the two menu items, the zip (`ISA.md` C107 to C112). Battery cost of the video frames in crowd mode is not measured. No 0.9.0 show with photos exists yet, so `camlab learn` has only read a made-up one and three old ones.
 
 Version 0.8.1 follows Harry's first home test (30 s, one photo, upright and framed right): a performer's number comes with their first kept photo (`Billing`; his only photo was named comedian-02), clothing is not read for 1.5 s after the zoom moves, the floor is 0.08 so a calm standing shot keeps its wide cut too, and the burst log carries `act` and `acts`. Why a second act was counted in that test is not known. His test show is in `lab-out/phone/`.
 

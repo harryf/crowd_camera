@@ -15,12 +15,14 @@ enum SelfTest {
         // `-selftest comedian` runs the other mode; the setting is put back.
         let usual = show.mode
         if CommandLine.arguments.contains("comedian") { show.mode = .comedian }
+        if CommandLine.arguments.contains("crowd") { show.mode = .crowd }
         say("start, \(show.mode.rawValue) mode")
         Task { await show.start(wait: 0) }
         try? await Task.sleep(for: .seconds(4))
         say("4 s in: phase \(show.phase), note '\(show.note)', longest stall \(dog.take()) ms")
         say("motion: \(show.motionWord)")
         say("stage: \(show.sightWord)")
+        say("notes: \(notes(show))")
         let before = Date()
         await show.stop()
         say("stop returned after \(Int(Date().timeIntervalSince(before) * 1000)) ms, phase \(show.phase)")
@@ -31,6 +33,21 @@ enum SelfTest {
         show.mode = usual
         say("done")
         exit(0)
+    }
+
+    /// What the running show has written for learning so far.
+    private static func notes(_ show: Show) -> String {
+        guard let id = show.current, let record = show.store.show(id) else { return "no show" }
+        let folder = show.store.folder(record)
+        func text(_ name: String) -> String { (try? String(contentsOf: folder.appendingPathComponent(name), encoding: .utf8)) ?? "" }
+        let kinds = Study.events(text("log.jsonl")).map(\.kind).joined(separator: " ")
+        let settings = Study.events(text("log.jsonl")).first { $0.kind == "settings" }?.fields.count ?? 0
+        let frames = (try? FileManager.default.contentsOfDirectory(atPath: show.store.frames(record).path)) ?? []
+        let bytes = frames.compactMap { name in
+            (try? FileManager.default.attributesOfItem(atPath: show.store.frames(record).appendingPathComponent(name).path)[.size]) as? Int
+        }.reduce(0, +)
+        return "log [\(kinds)], settings line with \(settings) fields, sound-1.csv \(Study.heard(text("sound-1.csv")).count) readings, "
+            + "looks-1.jsonl \(text("looks-1.jsonl").split(separator: "\n").count) lines, \(frames.count) pictures of the room (\(bytes / 1000) KB)"
     }
 
     private static func say(_ text: String) {

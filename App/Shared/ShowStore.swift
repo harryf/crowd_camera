@@ -120,6 +120,42 @@ final class ShowStore: ObservableObject {
         return folder(show).appendingPathComponent("room-\(n).m4a")
     }
 
+    /// A numbered file of a show's notes, one per time the camera is opened.
+    func studyFile(_ show: ShowRecord, _ stem: String, _ ext: String) -> URL {
+        var n = 1
+        while FileManager.default.fileExists(atPath: folder(show).appendingPathComponent("\(stem)-\(n).\(ext)").path) { n += 1 }
+        return folder(show).appendingPathComponent("\(stem)-\(n).\(ext)")
+    }
+
+    /// Small copies of pictures, for the lab.
+    func frames(_ show: ShowRecord) -> URL { folder(show).appendingPathComponent("frames", isDirectory: true) }
+
+    /// What a show keeps for learning besides its log: the small pictures,
+    /// the sound readings and the looks at the stage.
+    private func studyItems(_ show: ShowRecord) -> [URL] {
+        let all = (try? FileManager.default.contentsOfDirectory(at: folder(show), includingPropertiesForKeys: nil)) ?? []
+        return all.filter { item in
+            let name = item.lastPathComponent
+            return name == "frames" || (name.hasPrefix("sound-") && name.hasSuffix(".csv")) || (name.hasPrefix("looks-") && name.hasSuffix(".jsonl"))
+        }
+    }
+
+    func hasStudy(_ show: ShowRecord) -> Bool { !studyItems(show).isEmpty }
+
+    /// Lets go of the small pictures and readings. The log and the photos stay.
+    func dropStudy(_ show: ShowRecord) {
+        for item in studyItems(show) { try? FileManager.default.removeItem(at: item) }
+        note(show, "study_dropped")
+        objectWillChange.send()
+    }
+
+    /// A line in the log of a show that is not running, such as what was
+    /// done with its photos in the review.
+    func note(_ show: ShowRecord, _ kind: String, _ fields: [String: Any] = [:], live: Bool = false) {
+        log(show, kind, fields)
+        if !live { closeLog(show) }
+    }
+
     /// One line in the show's log.jsonl, for tuning after the night.
     func log(_ show: ShowRecord, _ kind: String, _ fields: [String: Any] = [:]) {
         if logs[show.id] == nil {

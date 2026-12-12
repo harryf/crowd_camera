@@ -376,7 +376,7 @@ struct SettingsView: View {
                     Stepper(steadyEvery == 0 ? "Only on laughs and act-outs" : "Also a photo every \(steadyEvery) s",
                             value: $steadyEvery, in: 0...120, step: 5)
                 } header: { Text("Comedian mode") } footer: {
-                    Text("The phone stands upright at the back of the room. Aim at the stage and tap where the comedian stands. Photos are taken when the crowd laughs, on a big gesture and in between; of each performer the best close and the best wide pictures are kept, from different moments. Performers are told apart by what they wear, and named comedian-01, comedian-02 in the order they first appear.")
+                    Text("The phone stands upright at the back of the room. Aim at the stage and tap where the comedian stands. Photos are taken when the crowd laughs, on a big gesture and in between; of each performer the best close and the best wide pictures are kept, from different moments. Performers are told apart by what they wear, and numbered comedian-01, comedian-02 from their first kept photo.")
                 }
                 Section {
                     Stepper(show.countdown == 0 ? "No wait" : "Wait at most \(show.countdown) s",
@@ -416,6 +416,11 @@ struct SettingsView: View {
                     Toggle("Record the room sound", isOn: $show.recordSound)
                 } footer: {
                     Text("Off, the photos stay in the app until you share or delete them. On, they are also copied into the folder Comedy Cam in Photos, one album per show. The sound is kept in the Files app for tuning.")
+                }
+                Section {
+                    Toggle("Keep learning data", isOn: $show.study)
+                } header: { Text("Learning") } footer: {
+                    Text("On, a show also keeps a small copy of every shot, a small picture of the room every 5 seconds and every reading, so the app can be tuned from real shows. It stays on the phone until you send it from the show's menu or delete it, and goes when the show is deleted.")
                 }
                 Section {
                     LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")

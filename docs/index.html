@@ -88,6 +88,7 @@
     <li><a href="#name">Naming the show</a></li>
     <li><a href="#look">The look after the show</a></li>
     <li><a href="#out">Sharing, labels, Photos</a></li>
+    <li><a href="#learn">Learning from a show</a></li>
     <li><a href="#tune">What to tune, in one table</a></li>
     <li><a href="#lab">The Mac lab</a></li>
     <li><a href="#open">Not proven yet</a></li>
@@ -416,6 +417,23 @@ photo score = (worth₁ + 0.8·worth₂ + 0.6·worth₃ + 0.4·worth₄)
 <p><b>Photos.</b> "Copy to Photos" puts the finished photos into a folder "Comedy Cam" (<code>PHCollectionList</code>) with one album per show, named by the show or by date and venue. It is off by default, with a switch in Settings to do it at every Stop. Each asset gets the capture time and the location. Copying a show again deletes the earlier copies first, which iOS confirms with the user.</p>
 <p><b>Place.</b> <code>CLLocationManager</code> asks for one position at Start, and <code>CLGeocoder</code> turns it into a name. A venue name typed in the review screen is remembered and reused within 150 metres.</p>
 
+<h2 id="learn">Learning from a show</h2>
+<div class="meta"><span><b>Frameworks:</b> Foundation, Core Image, ImageIO</span><span><b>Code:</b> <a href="https://github.com/harryf/comedy_cam/blob/main/Sources/CamCore/Shared/Study.swift">CamCore/Shared/Study.swift</a> (<code>Study</code>, <code>Passed</code>), <a href="https://github.com/harryf/comedy_cam/blob/main/App/Shared/Notes.swift">App/Shared/Notes.swift</a> (<code>Tape</code>, <code>Stills</code>), <a href="https://github.com/harryf/comedy_cam/blob/main/scripts/pull.sh">scripts/pull.sh</a>, <code>learn</code> in <a href="https://github.com/harryf/comedy_cam/blob/main/Sources/camlab/main.swift">camlab</a></span></div>
+<p>Both modes rest on first guesses. To replace a guess with a measured line, a show has to leave behind three things: what the app weighed, what it turned down, and what the person thought of the result. Since 0.9.0 every show keeps them in its own folder, next to the photos.</p>
+<table>
+<tr><th>File</th><th>Holds</th></tr>
+<tr><td><code>log.jsonl</code></td><td>One line per event. New: <code>settings</code> at every Start and Resume (app version, phone, every setting and every line in the code that can be turned), <code>passed</code> for a laugh or a cue that led to no photo, with the reason (<code>music</code>, <code>moving</code>, <code>busy</code>, <code>nobody</code>), the ids and scores of kept and weeded photos, and what happened in the review: <code>liked</code>, <code>deleted</code>, <code>shared</code></td></tr>
+<tr><td><code>sound-N.csv</code></td><td>Every reading of the room, four a second: laugh, cheer, speech, music, the line at that moment, and whether music or a moving phone held laughs back. The first five columns are the lab's own format</td></tr>
+<tr><td><code>looks-N.jsonl</code></td><td>Comedian mode: every look at the stage, three a second: the body box, gesture energy, clothing likeness, the act, the zoom</td></tr>
+<tr><td><code>frames/b-*.jpg</code></td><td>Every shot of every burst, kept or not, 1,280 px on the long side. A changed rule can be tried on the frames the old rule threw away</td></tr>
+<tr><td><code>frames/w-*.jpg</code></td><td>The room every 5 seconds, 480 px. The only way to see a moment nothing was shot</td></tr>
+<tr><td><code>room-N.m4a</code></td><td>The room sound, as before</td></tr>
+</table>
+<p><b>Passed over.</b> <code>Passed</code> runs a second <code>LaughTrigger</code> beside the real one with nothing blocked. Where the second starts a laugh and the real one does not, the log says what held it back. A swell that stayed under the line needs no log line: it is in the sound file with the line beside it, and <code>Study.nearMisses</code> finds it (75% of the line for two readings, no laugh within 5 seconds).</p>
+<p><b>The verdict.</b> The review has a heart on every photo. A like, a delete by hand and a share are written to the show's log. <code>Study.fates</code> follows each kept photo through the log, and <code>Study.agreement</code> asks one question of the score: of all pairs of one wanted and one deleted photo, in how many did the wanted one score higher? Half is a coin.</p>
+<p><b>Home.</b> <code>scripts/pull.sh</code> copies shows by cable into <code>lab-out/shows</code>, which is not in the repo. Without a cable, "Send learning data" in a show's menu packs everything but the photos into one zip (<code>NSFileCoordinator</code>, reading a folder for uploading) and opens the share sheet. <code>camlab learn lab-out/shows/*</code> prints per show: photos by trigger and what became of them, what was passed over and why, near misses with their clock time, and the agreement figure. The loop is: show, pull, read, change one line, replay it on every show pulled so far (<code>camlab replay</code> on the sound files, <code>camlab faces</code> or <code>stage</code> on the frames), ship.</p>
+<p><b>Cost and privacy.</b> The switch is "Keep learning data" under the gear, on by default. The small pictures show the audience, so they stay on the phone and the Mac only, go when the show is deleted, and can be deleted alone from the show's menu. A photo deleted in the review leaves its small copy behind until then. A show without photos is still thrown away at Stop, unless it ran five minutes or more with the switch on: that show is the one most worth reading. The video frames now run all through a crowd show, which costs battery; how much is not measured.</p>
+
 <h2 id="tune">What to tune, in one table</h2>
 <div class="tablewrap"><table>
   <tr><th>If</th><th>Change</th><th>Where</th><th class="num">Now</th></tr>
@@ -451,7 +469,9 @@ swift run camlab replay *.csv --quiet              # automatic line and music ga
 swift run camlab auto show.csv --scale 0.6         # replay the automatic level, here on a quieter room
 swift run camlab faces photo1.jpg photo2.jpg --detail
 swift run camlab look photo.jpg --out finished.jpg --preset club
-scripts/test.sh                                      # 56 tests</code></pre>
+scripts/pull.sh                                      # shows from the phone into lab-out/shows
+swift run camlab learn lab-out/shows/*               # what each show did, passed over, and how the score sits with the verdicts
+scripts/test.sh                                      # 122 tests</code></pre>
 <p>The room sound the phone records at a show can go straight into <code>listen</code>. Two tests replay real readings: a heckle exchange, so a change to the trigger that loses real laughs fails, and a set that opens with walk-on music, so a change to the gate that lets the music through fails.</p>
 <p>The iPhone project (<a href="https://github.com/harryf/comedy_cam/blob/main/ComedyCam.xcodeproj/project.pbxproj"><code>ComedyCam.xcodeproj</code></a>) is written by hand and points at the <code>App</code> and <code>Sources/CamCore</code> folders as they are. A new Swift file needs no project edit.</p>
 
@@ -474,7 +494,7 @@ scripts/test.sh                                      # 56 tests</code></pre>
 </main>
 
 <footer>
-  <p>Comedy Cam 0.8.1, December 2026. Source: <a href="https://github.com/harryf/comedy_cam">github.com/harryf/comedy_cam</a>. How it looks: <a href="https://github.com/harryf/comedy_cam/blob/main/DESIGN.md">DESIGN.md</a>. Audience members are told when they buy tickets that photos may be taken, and photos are deleted on request.</p>
+  <p>Comedy Cam 0.9.0, December 2026. Source: <a href="https://github.com/harryf/comedy_cam">github.com/harryf/comedy_cam</a>. How it looks: <a href="https://github.com/harryf/comedy_cam/blob/main/DESIGN.md">DESIGN.md</a>. Audience members are told when they buy tickets that photos may be taken, and photos are deleted on request.</p>
 </footer>
 
 </body>

@@ -119,6 +119,10 @@ Either way up. Upright it is one column; on its side the show is on the left and
 
 The pictures in these screenshots are drawn by the app's tour, not taken at a show.
 
+## Learning data
+
+A heart on a photo means "I would post this": `heart` in cream when off, `heart.fill` in soft red when on, as a `RoundIcon` in the pager's bar and as a small badge top left on the tile. The show's menu carries "Send learning data" and "Delete learning data" (the second asks first). No new colours or sizes.
+
 ## App icon
 
 The whole icon is the face of a camera: a soft black, brushed body, a ribbed flash top left, a viewfinder top right, and one large lens whose inside is the round IN YOUR FACE logo under a sheet of glass (darker toward the rim, a bright crescent top left). It says what the app is (a camera) and whose it is in one picture. The logo brings the colour; the body stays dark so it sits with the app's screens. `scripts/icon.sh <logo.png>` draws it with ImageMagick from a square picture of the logo and writes the 1024 px file into the asset catalog.

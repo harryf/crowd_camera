@@ -47,18 +47,54 @@ final class Handover: ObservableObject {
             done += 1
         }
         store.save(show)
+        store.note(show, "to_photos", ["ids": Array(show.saved.keys)])
         message = failed == 0 ? "\(show.saved.count) photos in Photos, album \(show.albumTitle)"
                               : "\(show.saved.count) saved, \(failed) failed"
     }
 
     /// The share sheet reported that the photos went somewhere. Only a
     /// whole show counts as shared; a few chosen photos do not.
-    func sent(_ id: String, whole: Bool = true) {
+    func sent(_ id: String, whole: Bool = true, ids: [String] = []) {
+        if let show = store.show(id), !ids.isEmpty { store.note(show, "shared", ["ids": ids, "whole": whole]) }
         guard whole else { message = "Shared."; return }
         guard var show = store.show(id) else { return }
         show.shared = Date()
         store.save(show)
         message = "Shared. The photos are still on the phone until you delete the show."
+    }
+
+    /// The show's notes for learning as one zip file: the log, the sound
+    /// readings, the looks at the stage, the small pictures and the room
+    /// sound. The photos themselves are not in it.
+    func study(_ id: String) async -> URL? {
+        guard !busy, let show = store.show(id) else { return nil }
+        busy = true; done = 0; total = 1; message = ""
+        defer { busy = false }
+        let source = store.folder(show)
+        let temp = FileManager.default.temporaryDirectory.appendingPathComponent("share-study-\(show.id)", isDirectory: true)
+        let name = "\(show.id)-learning"
+        let zip = await Task.detached(priority: .userInitiated) { () -> URL? in
+            let files = FileManager.default
+            try? files.removeItem(at: temp)
+            let inner = temp.appendingPathComponent(name, isDirectory: true)
+            try? files.createDirectory(at: inner, withIntermediateDirectories: true)
+            for item in (try? files.contentsOfDirectory(at: source, includingPropertiesForKeys: nil)) ?? []
+            where item.lastPathComponent != "photos" {
+                try? files.copyItem(at: item, to: inner.appendingPathComponent(item.lastPathComponent))
+            }
+            // Reading a folder "for uploading" hands back a zip of it.
+            var out: URL?
+            var failure: NSError?
+            NSFileCoordinator().coordinate(readingItemAt: inner, options: .forUploading, error: &failure) { zipped in
+                let place = temp.appendingPathComponent(name + ".zip")
+                if (try? files.copyItem(at: zipped, to: place)) != nil { out = place }
+            }
+            try? files.removeItem(at: inner)
+            return out
+        }.value
+        done = 1
+        if zip == nil { message = "Could not pack the learning data." }
+        return zip
     }
 
     /// Finished photos as files in a temporary folder, for the share sheet.

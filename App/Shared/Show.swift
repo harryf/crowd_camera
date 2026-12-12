@@ -63,6 +63,10 @@ final class Show: ObservableObject {
     /// Off unless asked for: the photos leave by the share sheet, and a copy
     /// in Photos is one more thing to clean up.
     @AppStorage("saveToPhotos") var saveToPhotos = false
+    /// Keep what the lab needs to learn from the show: small copies of
+    /// every shot, a small picture of the room every few seconds, every
+    /// sound reading and every look at the stage.
+    @AppStorage("study") var study = true
     /// Seconds between the tap on Start and the show beginning. 0 for none.
     @AppStorage("countdown") var countdown = Countdown.usual
 
@@ -95,6 +99,12 @@ final class Show: ObservableObject {
     private var wave = 0
     /// Looks at the stage a following mode has reported, for the self-test.
     private var sights = 0
+    // The show's notes for learning, while the camera is open.
+    private var soundTape: Tape?
+    private var looksTape: Tape?
+    private var stills: Stills?
+    private var passed = Passed()
+    private var bursts = 0
 
     /// Shots in one laugh: at least `fewest` even if the laugh is short,
     /// at most `most`, one every `gap`.
@@ -159,8 +169,29 @@ final class Show: ObservableObject {
                                   "limit": photoLimit, "battery": battery,
                                   "show": show.title ?? "", "carried_on": begun.carriedOn,
                                   "position": position, "mode": director.mode.rawValue])
+        logSettings(show)
         Task { await self.findPlace() }
         frame()
+    }
+
+    /// Everything a later reader needs to know how this show decided: the
+    /// app, the phone, the settings and the lines in the code.
+    private func logSettings(_ show: ShowRecord) {
+        var lines: [String: Any] = Build.facts
+        lines.merge(["mode": director.mode.rawValue, "study": study, "sensitivity": sensitivity.rawValue,
+                     "zoom_setting": zoom, "keep_per_laugh": keepPerLaugh, "photo_limit": photoLimit,
+                     "countdown": countdown, "record_sound": recordSound, "shutter": Int(director.shutter),
+                     "burst_fewest": fewest, "burst_most": most, "burst_gap_ms": 280,
+                     "trigger_on": trigger.on, "trigger_confirm": trigger.confirm, "trigger_hold": trigger.hold,
+                     "trigger_longest": trigger.longest, "trigger_rest": trigger.rest,
+                     "auto_share": auto.share, "auto_memory": auto.memory, "auto_warm_up": auto.warmUp,
+                     "auto_floor": auto.floor, "auto_ceiling": auto.ceiling,
+                     "gate_memory": gate.memory, "gate_music_on": gate.musicOn, "gate_speech_on": gate.speechOn,
+                     "gate_music_off": gate.musicOff, "gate_speech_off": gate.speechOff, "gate_talk": gate.talk,
+                     "gate_longest_hold": gate.longestHold,
+                     "still_every": Study.stillEvery, "still_side": Study.stillSide, "shot_side": Study.shotSide]) { _, new in new }
+        lines.merge(director.lines) { _, new in new }
+        store.log(show, "settings", lines)
     }
 
     /// Counts down from the phase it is called in (idle or paused) and comes
@@ -212,6 +243,7 @@ final class Show: ObservableObject {
         movedInPause = false
         guard await open() else { return }
         store.log(show, "resume", ["battery": battery, "line": trigger.on, "position": position])
+        logSettings(show)
         frame()
     }
 
@@ -253,7 +285,11 @@ final class Show: ObservableObject {
         store.closeLog(show)
         record = nil
         showTitle = ""
-        if show.photos.isEmpty {
+        let ran = show.ended.map { $0.timeIntervalSince(show.started) } ?? 0
+        if show.photos.isEmpty, study, ran >= Study.worthKeeping {
+            // A long show without one photo is what most needs a look.
+            word = "Stopped. No photos this time. The show's notes are kept."
+        } else if show.photos.isEmpty {
             // Nothing to look at, so no folder is left behind.
             word = "Stopped. No photos this time."
             store.delete(show)
@@ -276,6 +312,16 @@ final class Show: ObservableObject {
             try await listener.start(record: recordSound ? store.soundFile(show) : nil,
                                onSound: { [weak self] sound in Task { @MainActor in self?.heard(sound) } },
                                onFailure: { [weak self] text in Task { @MainActor in self?.note = text } })
+            passed = Passed()
+            if study {
+                soundTape = Tape(store.studyFile(show, "sound", "csv"), header: Study.soundHeader)
+                if director.mode.aims { looksTape = Tape(store.studyFile(show, "looks", "jsonl")) }
+                let stills = Stills(folder: store.frames(show))
+                self.stills = stills
+                camera.tap(every: Study.stillEvery) { pixels, orientation in stills.keep(pixels, orientation) }
+            } else {
+                stills = nil
+            }
             return true
         } catch {
             note = "Could not start: \(error.localizedDescription)"
@@ -291,7 +337,12 @@ final class Show: ObservableObject {
         framing = nil
         listener.stop()
         director.unwatch(camera)
+        camera.untap()
         camera.stop()
+        soundTape?.close()
+        soundTape = nil
+        looksTape?.close()
+        looksTape = nil
         subjectBox = nil
         stageMark = nil
         stageWord = ""
@@ -422,7 +473,25 @@ final class Show: ObservableObject {
             if let show = record { store.log(show, "zoom", ["from": zoomNow, "to": fit]) }
             zoomTo(fit)
         }
-        guard let cue = sight.cue, phase == .running, !moving, !music, burst == nil else { return }
+        if let looksTape, record != nil {
+            var line: [String: Any] = sight.study
+            line["t"] = (Date().timeIntervalSince(clockStart) * 100).rounded() / 100
+            line["zoom"] = zoomNow
+            if let box = sight.box {
+                line["box"] = [box.minX, box.minY, box.width, box.height].map { (Double($0) * 1000).rounded() / 1000 }
+            }
+            if let cue = sight.cue { line["cue"] = cue.rawValue }
+            if let data = try? JSONSerialization.data(withJSONObject: line, options: [.sortedKeys]) {
+                looksTape.write(String(decoding: data, as: UTF8.self))
+            }
+        }
+        guard let cue = sight.cue else { return }
+        // A cue that leads to no photo is worth a line: it says why.
+        let why = phase != .running ? "not_running" : (moving ? "moving" : (music ? "music" : (burst != nil ? "busy" : nil)))
+        if let why {
+            if let show = record { store.log(show, "passed", ["cue": cue.rawValue, "why": why]) }
+            return
+        }
         burst = Task { await self.shootBurst(number: 0, cue: cue) }
     }
 
@@ -499,7 +568,10 @@ final class Show: ObservableObject {
         Task {
             do {
                 let data = try await camera.shoot()
-                keep(data, await director.judge(data), laugh: 0)
+                let keeper = await director.judge(data)
+                if let id = keep(data, keeper, laugh: 0), let show = record {
+                    store.log(show, "hand", ["id": id, "score": (keeper.score * 100).rounded() / 100])
+                }
             } catch {
                 note = "Photo: \(error.localizedDescription)"
             }
@@ -527,26 +599,50 @@ final class Show: ObservableObject {
         } else {
             learning = false
         }
-        guard phase == .running else { return }
+        guard phase == .running else {
+            // Still finding the picture: the room is heard and noted all the same.
+            soundTape?.write(Study.soundRow(sound, line: trigger.on, held: held, moving: moving, laughing: false,
+                                            clock: Self.clock.string(from: Date())))
+            return
+        }
         // A moving phone takes smeared photos of the wrong thing. If the
         // sensors fall silent mid-move, the show must not wait for ever.
         if moving, Date().timeIntervalSince(lastFelt) > 3 {
             moving = false
             store.log(show, "motion_lost", [:])
         }
-        for event in trigger.feed(sound, blocked: held || moving) {
+        let events = trigger.feed(sound, blocked: held || moving)
+        let began = events.contains { if case .started = $0 { return true } else { return false } }
+        // A laugh that music or a moving phone kept from starting.
+        if let why = passed.feed(sound, on: trigger.on, reason: held ? "music" : (moving ? "moving" : nil),
+                                 started: began, laughing: trigger.isLaughing) {
+            store.log(show, "passed", ["cue": Cue.laugh.rawValue, "why": why, "level": sound.reaction, "line": trigger.on])
+        }
+        for event in events {
             switch event {
             case .started:
                 laughing = true
                 laughs += 1
                 store.log(show, "laugh", ["n": laughs, "level": sound.reaction, "laugh": sound.laugh,
                                           "cheer": sound.cheer, "line": trigger.on])
-                if burst == nil, director.ready { burst = Task { await self.shootBurst(number: self.laughs, cue: .laugh) } }
+                if burst == nil, director.ready {
+                    burst = Task { await self.shootBurst(number: self.laughs, cue: .laugh) }
+                } else {
+                    store.log(show, "passed", ["cue": Cue.laugh.rawValue, "why": burst != nil ? "busy" : "nobody", "n": laughs])
+                }
             case .ended:
                 laughing = false
             }
         }
+        soundTape?.write(Study.soundRow(sound, line: trigger.on, held: held, moving: moving, laughing: trigger.isLaughing,
+                                        clock: Self.clock.string(from: Date())))
     }
+
+    private static let clock: DateFormatter = {
+        let format = DateFormatter()
+        format.dateFormat = "HH:mm:ss"
+        return format
+    }()
 
     /// `cue`: a laugh is shot for as long as it lasts; an act-out gets
     /// three photos and a photo in between two.
@@ -568,8 +664,17 @@ final class Show: ObservableObject {
         let light = camera.light
         let verdict = await director.choose(from: photos, have: record?.photos ?? show.photos,
                                             keep: keepPerLaugh, cue: cue)
-        for pick in verdict.picks { keep(photos[pick.index], pick, laugh: number) }
-        var line: [String: Any] = ["laugh": number, "shots": photos.count,
+        let ids = verdict.picks.map { keep(photos[$0.index], $0, laugh: number) }
+        bursts += 1
+        let name = "b-\(Stills.stamp(Date()))-\(bursts)"
+        if let stills {
+            // Every shot, kept or not, as a small copy the lab can judge again.
+            let shots = photos
+            Task.detached(priority: .utility) { stills.keep(burst: shots, named: name) }
+        }
+        var line: [String: Any] = ["laugh": number, "shots": photos.count, "ids": ids.compactMap { $0 },
+                                   "kept_scores": verdict.keptScores, "frames": stills == nil ? "" : name,
+                                   "cue": cue.rawValue,
                                    "scores": verdict.scores.map { ($0 * 100).rounded() / 100 },
                                    "kept": verdict.picks.map(\.index), "seats": director.people,
                                    "iso": light.iso, "shutter": light.shutter,
@@ -580,8 +685,9 @@ final class Show: ObservableObject {
 
     /// Puts a photo on the show's shelf and lets go of what the mode says
     /// the show can do without.
-    private func keep(_ data: Data, _ keeper: Keeper, laugh: Int) {
-        guard var show = record else { return }
+    @discardableResult
+    private func keep(_ data: Data, _ keeper: Keeper, laugh: Int) -> String? {
+        guard var show = record else { return nil }
         let stamp = DateFormatter()
         stamp.dateFormat = "HHmmss-SSS"
         let name = [keeper.prefix, stamp.string(from: Date()), keeper.suffix].compactMap { $0 }.joined(separator: "_")
@@ -593,20 +699,22 @@ final class Show: ObservableObject {
             try store.write(data, for: photo, in: show)
         } catch {
             note = "Phone storage: \(error.localizedDescription)"
-            return
+            return nil
         }
         show.photos.append(photo)
         let extra = director.weed(show.photos, limit: photoLimit)
         if !extra.isEmpty {
+            let scores = extra.map { id in ((show.photos.first { $0.id == id }?.score ?? 0) * 100).rounded() / 100 }
             store.erase(extra, in: show)
             show.photos.removeAll { extra.contains($0.id) }
-            store.log(show, "pruned", ["ids": extra])
+            store.log(show, "pruned", ["ids": extra, "scores": scores, "because_of": photo.id])
         }
         show.laughs = laughs
         record = show
         store.save(show)
         kept = show.photos.count
         if !extra.contains(photo.id) { added += 1 }
+        return photo.id
     }
 
     /// Keeps the battery reading on the screen fresh between health notes.

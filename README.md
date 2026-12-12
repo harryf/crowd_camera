@@ -69,6 +69,14 @@ The gear holds the rest: laugh level and zoom (both automatic by default), photo
 
 Each show is also a folder in the Files app (On My iPhone, IYF Cam) with the originals, `log.jsonl` (every laugh, score, light and battery reading) and the room sound. Those are for tuning.
 
+## Learning from a show
+
+With "Keep learning data" on under the gear (it is by default), a show also keeps a small copy of every shot, a small picture of the room every 5 seconds, every sound reading and, in comedian mode, every look at the stage. The log says what the app passed over and why.
+
+Your part is the heart: in the review, open a photo and tap the heart on the ones you would post. Likes, deletes and shares are the verdict the app learns from.
+
+To bring it home, plug the phone in and run `scripts/pull.sh`, then `swift run camlab learn lab-out/shows/*`. Without a cable: the show's menu (the circle with three dots), "Send learning data", AirDrop the zip. The small pictures show the audience: they stay on the phone and the Mac, never in the repo. "Delete learning data" in the same menu removes them and keeps the photos.
+
 ## On the Mac
 
 | Command | What it does |
