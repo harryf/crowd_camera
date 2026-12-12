@@ -103,7 +103,7 @@ I can run the tests, the lab, an iOS compile, an install and a launch (`xcrun de
 
 ### The 18 Pro's black camera (12 Dec): screen sharing from Xcode's Device Hub
 
-On 12 December the 18 Pro's live picture went black in Aim, then in crowd mode, then in Apple's Camera, until a restart. The cause was not the app. Xcode's Device Hub on the Mac was sharing the phone's screen, and iOS 27 on that phone hands every camera client blank pictures while the screen is recorded or mirrored. Harry stopped the sharing in Device Hub at 16:45 and the picture came back ("that was the problem it seems"). A lens check with the sharing off has not been run yet (phone was locked): `ISA.md` C151.
+On 12 December the 18 Pro's live picture went black in Aim, then in crowd mode, then in Apple's Camera, until a restart. The cause was not the app. Xcode's Device Hub on the Mac was sharing the phone's screen, and iOS 27 on that phone hands every camera client blank pictures while the screen is recorded or mirrored. Harry stopped the sharing in Device Hub at 16:45 and the picture came back ("that was the problem it seems"). Measured at 16:50 with the sharing off: `probe cams` says not recorded and all seven cameras are live. Ten minutes of real use is still Harry's to see (`ISA.md` C151).
 
 How it was found, for next time:
 
