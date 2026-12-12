@@ -1,3 +1,5 @@
+import AVFoundation
+import CoreImage
 import Foundation
 
 /// A run without hands, for checks from the Mac: launch the app with
@@ -59,13 +61,60 @@ enum SelfTest {
             show.enter(.comedian)
             try? await Task.sleep(for: .seconds(1.5))
             say("before aim: \(look(show))")
+            if CommandLine.arguments.contains("mic") {
+                let audio = AVAudioSession.sharedInstance()
+                try? audio.setCategory(.record, mode: .measurement, options: [])
+                try? audio.setActive(true)
+                say("mic: audio session on")
+            }
             await show.aim()
             try? await Task.sleep(for: .seconds(2))
             say("while aiming: \(look(show))")
+            say("lens: \(show.camera.sight), zoom setting \(show.zoom), zoom now \(show.zoomNow)")
+            // One frame of what the camera sees, for the Mac to look at.
+            let folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("sharp")
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let file = folder.appendingPathComponent("aim.jpg")
+            try? FileManager.default.removeItem(at: file)
+            show.camera.tap(every: 0.5) { pixels, orientation in
+                let image = CIImage(cvPixelBuffer: pixels).oriented(orientation)
+                if let space = CGColorSpace(name: CGColorSpace.sRGB), let data = CIContext().jpegRepresentation(of: image, colorSpace: space) {
+                    try? data.write(to: file)
+                }
+            }
+            try? await Task.sleep(for: .seconds(1.5))
+            show.camera.untap()
+            say("frame saved: \(FileManager.default.fileExists(atPath: file.path))")
+            if let photo = try? await show.camera.shoot(quick: true) {
+                try? photo.write(to: folder.appendingPathComponent("aim-photo.heic"))
+                say("photo: \(photo.count / 1000) KB")
+            } else { say("photo failed") }
+            // `lenses`: the same frame at each zoom stop, to tell a dark room from a dead picture.
+            if CommandLine.arguments.contains("lenses") {
+                for (n, stop) in (Camera.zoomStops() + [1]).enumerated() {
+                    show.camera.setZoom(stop)
+                    try? await Task.sleep(for: .seconds(2))
+                    let one = folder.appendingPathComponent("aim-\(n).jpg")
+                    try? FileManager.default.removeItem(at: one)
+                    show.camera.tap(every: 0.5) { pixels, orientation in
+                        let image = CIImage(cvPixelBuffer: pixels).oriented(orientation)
+                        if let space = CGColorSpace(name: CGColorSpace.sRGB), let data = CIContext().jpegRepresentation(of: image, colorSpace: space) {
+                            try? data.write(to: one)
+                        }
+                    }
+                    try? await Task.sleep(for: .seconds(1.2))
+                    show.camera.untap()
+                    say("lenses \(n): asked \(stop)x, \(show.camera.sight), light \(show.camera.light)")
+                }
+            }
             say("aiming \(show.aiming), phase \(show.phase), note '\(show.note)'")
             Task { await show.start() }
             for step in 0..<28 {
                 try? await Task.sleep(for: .milliseconds(500))
+                if step == 20, let photo = try? await show.camera.shoot(quick: true) {
+                    try? photo.write(to: folder.appendingPathComponent("aim-show.heic"))
+                    say("photo in the show: \(photo.count / 1000) KB, \(show.camera.sight)")
+                }
                 say("\(Double(step + 1) / 2) s after Start: phase \(show.phase), aiming \(show.aiming), count \(show.count), note '\(show.note)', word '\(show.word)', \(show.motionWord)")
             }
             await show.stop()
@@ -78,6 +127,17 @@ enum SelfTest {
         Task { await show.start(wait: 0) }
         try? await Task.sleep(for: .seconds(4))
         say("4 s in: phase \(show.phase), note '\(show.note)', longest stall \(dog.take()) ms")
+        if CommandLine.arguments.contains("grab") {
+            let folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("sharp")
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            say("grab: \(show.camera.sight)")
+            for (name, quick) in [("show-quick", true), ("show-balanced", false)] {
+                if let photo = try? await show.camera.shoot(quick: quick) {
+                    try? photo.write(to: folder.appendingPathComponent("\(name).heic"))
+                    say("grab \(name): \(photo.count / 1000) KB")
+                } else { say("grab \(name) failed") }
+            }
+        }
         say("motion: \(show.motionWord)")
         say("stage: \(show.sightWord)")
         say("notes: \(notes(show))")

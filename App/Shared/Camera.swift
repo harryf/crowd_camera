@@ -353,6 +353,13 @@ final class Camera: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputSampl
     }
 
     /// The room's light as the camera sees it now.
+    /// For the self-test: where the lens stands and how the exposure sits.
+    var sight: String {
+        guard let device else { return "no camera open" }
+        let lens = device.activePrimaryConstituent?.deviceType.rawValue.replacingOccurrences(of: "AVCaptureDeviceTypeBuiltIn", with: "") ?? "?"
+        return "lens \(lens), zoom factor \((Double(device.videoZoomFactor) * 100).rounded() / 100), f/\((Double(device.lensAperture) * 100).rounded() / 100), exposure off by \((Double(device.exposureTargetOffset) * 100).rounded() / 100) stops, bias \(device.exposureTargetBias), mode \(device.exposureMode.rawValue)"
+    }
+
     var light: (iso: Double, shutter: Double) {
         guard let device else { return (0, 0) }
         return (Double(device.iso), device.exposureDuration.seconds)
