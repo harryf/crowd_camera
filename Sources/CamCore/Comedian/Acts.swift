@@ -2,13 +2,34 @@ import CoreGraphics
 import CoreImage
 import Foundation
 
-/// What a performer wears, as a spread of colours over the chest. Enough to
+/// What a performer looks like from the back of a room, as spreads of
+/// colour over the head (hair, a cap, a bald head), the chest and the
+/// thighs: two people in dark tops still differ in the other two. Enough to
 /// tell tonight's acts apart and to know the host when they come back. It
 /// says nothing about who somebody is and is not kept after the show.
 public struct Wear: Sendable, Equatable {
-    /// Eight colours round the wheel, then four greys from dark to light.
-    /// Adds up to 1.
+    /// Per part eight colours round the wheel, then four greys from dark
+    /// to light; head, chest and thighs one after the other, weighed by
+    /// `shares`. Adds up to 1.
     public var bins: [Double]
+
+    /// How much head, chest and thighs count. The thighs least: from the
+    /// back of a room they are often behind somebody's head.
+    public static let shares = [0.35, 0.4, 0.25]
+
+    /// One spread out of its parts, in the order of `shares`.
+    public static func join(_ parts: [Wear]) -> Wear? {
+        guard parts.count == shares.count else { return nil }
+        return Wear(bins: zip(parts, shares).flatMap { part, share in part.bins.map { $0 * share } })
+    }
+
+    /// The likeness of each part alone, 0 to 1, for the lab.
+    public func parts(like other: Wear) -> [Double] {
+        guard bins.count == 12 * Wear.shares.count, other.bins.count == bins.count else { return [] }
+        return Wear.shares.indices.map { p in
+            (0..<12).reduce(0) { $0 + min(bins[p * 12 + $1], other.bins[p * 12 + $1]) } / Wear.shares[p]
+        }
+    }
 
     public init(bins: [Double]) { self.bins = bins }
 
@@ -56,10 +77,53 @@ public struct Wear: Sendable, Equatable {
                width: body.width * 0.4, height: body.height * 0.3)
     }
 
-    /// Reads the chest of `body` out of an upright picture.
-    public static func read(_ image: CIImage, body: CGRect, context: CIContext) -> Wear? {
+    /// The head: the top of the body box, its middle.
+    public static func head(of body: CGRect) -> CGRect {
+        CGRect(x: body.minX + body.width * 0.3, y: body.minY + body.height * 0.01,
+               width: body.width * 0.4, height: body.height * 0.11)
+    }
+
+    /// The thighs: under the belt, over the knees.
+    public static func thighs(of body: CGRect) -> CGRect {
+        CGRect(x: body.minX + body.width * 0.3, y: body.minY + body.height * 0.56,
+               width: body.width * 0.4, height: body.height * 0.16)
+    }
+
+    /// Head, chest and thighs laid on the joints, so an arm thrown out or
+    /// a wide stance does not move them. Nil without shoulders and hips.
+    public static func places(of pose: Pose) -> [CGRect]? {
+        func mid(_ a: Pose.Joint, _ b: Pose.Joint) -> CGPoint? {
+            guard let p = pose.joints[a], let q = pose.joints[b] else { return nil }
+            return CGPoint(x: (p.x + q.x) / 2, y: (p.y + q.y) / 2)
+        }
+        guard let top = mid(.leftShoulder, .rightShoulder), let low = mid(.leftHip, .rightHip),
+              let ls = pose.joints[.leftShoulder], let rs = pose.joints[.rightShoulder] else { return nil }
+        let long = low.y - top.y
+        guard long > 0.03 else { return nil }
+        // Side on, the shoulders are one behind the other: still a width.
+        let wide = max(abs(ls.x - rs.x), long * 0.35 / max(0.2, pose.aspect))
+        let head: CGRect
+        if let nose = pose.joints[.nose] {
+            head = CGRect(x: nose.x - wide * 0.3, y: nose.y - long * 0.32, width: wide * 0.6, height: long * 0.42)
+        } else {
+            head = CGRect(x: top.x - wide * 0.3, y: top.y - long * 0.5, width: wide * 0.6, height: long * 0.4)
+        }
+        let chest = CGRect(x: (top.x + low.x) / 2 - wide * 0.3, y: top.y + long * 0.15, width: wide * 0.6, height: long * 0.6)
+        var knee = low.y + long * 0.75
+        if let knees = mid(.leftKnee, .rightKnee), knees.y > low.y + long * 0.3 { knee = knees.y }
+        let thighs = CGRect(x: low.x - wide * 0.35, y: low.y + (knee - low.y) * 0.15, width: wide * 0.7, height: (knee - low.y) * 0.65)
+        return [head, chest, thighs]
+    }
+
+    /// Reads head, chest and thighs out of an upright picture: by the
+    /// joints when they were found, else by the body box.
+    public static func read(_ image: CIImage, body: CGRect, pose: Pose? = nil, context: CIContext) -> Wear? {
+        let places = pose.flatMap(places) ?? [head(of: body), chest(of: body), thighs(of: body)]
+        return join(places.compactMap { read(image, part: $0, context: context) })
+    }
+
+    private static func read(_ image: CIImage, part chest: CGRect, context: CIContext) -> Wear? {
         let e = image.extent
-        let chest = chest(of: body)
         let rect = CGRect(x: e.minX + chest.minX * e.width, y: e.minY + (1 - chest.maxY) * e.height,
                           width: chest.width * e.width, height: chest.height * e.height).intersection(e)
         guard rect.width >= 4, rect.height >= 4 else { return nil }
@@ -100,8 +164,18 @@ public struct Acts: Sendable {
     private var unlikeSince: Double?
     private var rebasing = false
 
-    public init(window: Int = 6, same: Double = 0.7, other: Double = 0.5, gap: Double = 6, patience: Double = 3) {
+    /// Likeness under which one look alone is not the current person: for
+    /// the cues, which cannot wait two seconds. Laxer than `other`, since
+    /// one look in a gesture reads lower than the mean of six.
+    public var glance: Double
+
+    /// Set on the sixth home test (two people in dark tops, 8 frames):
+    /// the same person 0.81 to 0.97, also with an arm thrown out; the two
+    /// against each other 0.67 to 0.75.
+    public init(window: Int = 6, same: Double = 0.82, other: Double = 0.78, gap: Double = 6, patience: Double = 3,
+                glance: Double = 0.6) {
         self.window = window; self.same = same; self.other = other; self.gap = gap; self.patience = patience
+        self.glance = glance
     }
 
     public var count: Int { known.count }
@@ -157,7 +231,10 @@ public struct Acts: Sendable {
         }
         if let current {
             likeness = now.like(known[current - 1])
-            if likeness >= other {
+            // The mean of the last looks still carries a disturbance for
+            // two seconds after it is over; a look that is plainly the
+            // current person ends the doubt at once.
+            if likeness >= other || wear.like(known[current - 1]) >= same {
                 unlikeSince = nil
                 // What they wear is learned a little better with every sure look.
                 if likeness >= same, let both = Wear.mean([Wear](repeating: known[current - 1], count: 19) + [now]) {

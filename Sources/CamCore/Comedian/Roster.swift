@@ -28,6 +28,27 @@ public struct Billing: Sendable {
 /// Keeps a comedian show small: of every performer the best few close
 /// pictures and the best few wide ones, from different moments.
 public enum Roster {
+    /// Photos of each cut every performer should end up with, good or not:
+    /// a comedian with a still face and quiet hands goes home with
+    /// pictures too. Until then the app shoots more often and keeps what
+    /// it gets.
+    public static let least = 3
+    /// Seconds between photos while a performer is short of `least`.
+    public static let eager = 7.0
+    /// Seconds of a performer's time on stage in which the app hurries.
+    public static let eagerFor = 150.0
+    /// Seconds after a performer is first known until their first photo.
+    public static let first = 3.0
+
+    /// Is this performer short of a cut? `who` nil is somebody with no
+    /// photo yet.
+    public static func short(_ photos: [PhotoRecord], who: Int?, cut: Cut? = nil) -> Bool {
+        guard let who else { return true }
+        return (cut.map { [$0] } ?? Cut.allCases).contains { c in
+            photos.filter { $0.who == who && $0.cut == c }.count < least
+        }
+    }
+
     /// The name a performer's photos carry until the lineup is known.
     public static func label(_ who: Int?) -> String {
         guard let who else { return "stage" }

@@ -50,7 +50,8 @@ final class ComedianDirector: Director {
     var lines: [String: Any] {
         ["floor": floor, "keep_each": each, "steady_every": steadyEvery, "gesture_on": gesture.on, "gesture_off": gesture.off,
          "gesture_rest": gesture.rest, "acts_same": acts.same, "acts_other": acts.other, "acts_gap": acts.gap,
-         "acts_window": acts.window, "acts_patience": acts.patience, "face_on": faceCue.on, "face_off": faceCue.off,
+         "acts_window": acts.window, "acts_patience": acts.patience, "acts_glance": acts.glance,
+         "least_each": Roster.least, "eager_every": Roster.eager, "eager_for": Roster.eagerFor, "first_after": Roster.first, "face_on": faceCue.on, "face_off": faceCue.off,
          "face_rest": faceCue.rest, "face_memory": neutral.memory, "face_fewest": neutral.fewest, "photo_width": Int(photoWidth), "quick_bursts": quickBursts, "zoom_side": StageFraming.side,
          "zoom_over": StageFraming.over,
          "looks_per_second": 3, "zoom_pause": 1.5, "stage_x": stage.x, "stage_y": stage.y,
@@ -59,6 +60,16 @@ final class ComedianDirector: Director {
 
     private var each: Int { max(1, UserDefaults.standard.object(forKey: "keepEach") as? Int ?? 4) }
     private var steadyEvery: Double { Double(UserDefaults.standard.object(forKey: "steadyEvery") as? Int ?? 20) }
+    /// The show's photos as last heard of, to know who is short of pictures.
+    private var have: [PhotoRecord] = []
+    /// Seconds between photos with nothing else happening: sooner while
+    /// the person on stage is short of pictures.
+    private var wait: Double {
+        // Not for ever: somebody whose face is never seen would be shot
+        // every few seconds all set long.
+        acts.current != nil && now - actSince < Roster.eagerFor && Roster.short(have, who: who) ? Roster.eager : steadyEvery
+    }
+    private var actSince = 0.0
 
     var people: Int { billing.count }
     private var who: Int? { billing.number(of: acts.current) }
@@ -68,6 +79,7 @@ final class ComedianDirector: Director {
         // The people seen so far tonight stay known; a show carried on
         // from an earlier Start counts on from its last performer.
         if acts.count == 0 { billing = Billing(before: photos.compactMap(\.who).max() ?? 0) }
+        have = photos
         gesture = GestureCue()
         faceCue = FaceCue()
         neutral.forget()
@@ -105,7 +117,7 @@ final class ComedianDirector: Director {
         // hand-over or when somebody walks in it does not, at once, and
         // then neither the face nor the pose is the act's.
         let own = glimpse.wear.flatMap { acts.looksLike($0) }
-        let theirs = !near && (own ?? 0) >= acts.other
+        let theirs = !near && (own ?? 0) >= acts.glance
         if let body = glimpse.body {
             if near {
                 acts.feed(time: time, wear: nil)
@@ -116,6 +128,10 @@ final class ComedianDirector: Director {
             if acts.current != neutralOf {
                 neutralOf = acts.current
                 neutral.forget()
+                // Somebody new: their first photo comes soon, not after a
+                // whole wait.
+                actSince = time
+                if acts.current != nil { lastShot = min(lastShot, time - wait + Roster.first) }
             }
             // A face turned away measures wrong, so it neither teaches nor cues.
             if theirs, let mien = glimpse.mien, glimpse.turned < 0.5 {
@@ -138,7 +154,7 @@ final class ComedianDirector: Director {
             sight.cue = .gesture
         } else if pulled {
             sight.cue = .face
-        } else if ready, steadyEvery > 0, time - lastShot >= steadyEvery {
+        } else if ready, wait > 0, time - lastShot >= wait {
             sight.cue = .steady
         }
         if sight.cue != nil { lastShot = time }
@@ -192,6 +208,7 @@ final class ComedianDirector: Director {
 
     func choose(from photos: [Data], have: [PhotoRecord], keep: Int, cue: Cue) async -> Verdict {
         lastShot = now
+        self.have = have
         let shots = await score(photos)
         // At a hand-over the photos belong to whoever it turns out to be.
         var doubted = 0
@@ -204,12 +221,18 @@ final class ComedianDirector: Director {
         func has(_ cut: Cut) -> Int { have.filter { $0.who == person && $0.cut == cut }.count }
         let order = Cut.allCases.sorted { has($0) < has($1) }
         var picks: [Keeper] = []
+        var needed = false
         for cut in order {
             let free = shots.indices.filter { i in !picks.contains { $0.index == i } }
+            // Short of this cut, anything with the person in it is kept.
+            let short = acts.current != nil && Roster.short(have, who: person, cut: cut)
             guard let best = free.max(by: { shots[$0].score(cut) < shots[$1].score(cut) }),
-                  shots[best].score(cut) >= floor else { continue }
+                  shots[best].score(cut) >= (short ? 0.001 : floor) else { continue }
             picks.append(keeper(best, shots[best], cut, cue: cue))
+            needed = needed || short
         }
+        // The photos just kept count at once, before the show says so.
+        self.have = have + picks.map { PhotoRecord(id: "", laugh: 0, taken: Date(), score: $0.score, laughing: 0, faces: [], who: $0.who, cut: $0.cut) }
         func two(_ x: Double) -> Double { (x * 100).rounded() / 100 }
         return Verdict(scores: shots.map { max($0.closeScore, $0.wideScore) }, picks: picks,
                        log: ["cue": cue.rawValue, "who": picks.first?.who ?? person ?? 0, "like": two(acts.likeness),
@@ -219,7 +242,8 @@ final class ComedianDirector: Director {
                              "lively": shots.map { two($0.lively) }, "own_rest": neutral.rest != nil, "doubt_ms": doubted * 300,
                              "shut": shots.map { $0.eyesShut ? 1 : 0 },
                              "photo": [shots.first?.width ?? 0, shots.first?.height ?? 0],
-                             "close_px": shots.map { Int($0.closePixels) }, "cuts": picks.map { $0.cut?.rawValue ?? "" }])
+                             "close_px": shots.map { Int($0.closePixels) }, "cuts": picks.map { $0.cut?.rawValue ?? "" },
+                             "short": needed])
     }
 
     func weed(_ photos: [PhotoRecord], limit: Int) -> [String] {
@@ -299,8 +323,9 @@ enum StageEye {
         let w = Double(CVPixelBufferGetWidth(pixels)), h = Double(CVPixelBufferGetHeight(pixels))
         let sideways = orientation == .right || orientation == .left
         let aspect = sideways ? h / max(1, w) : w / max(1, h)
-        let energy = StageScorer.pose(poses.results ?? [], in: body, aspect: aspect)?.energy ?? 0
-        let wear = Wear.read(CIImage(cvPixelBuffer: pixels).oriented(orientation), body: body, context: context)
+        let pose = StageScorer.pose(poses.results ?? [], in: body, aspect: aspect)
+        let energy = pose?.energy ?? 0
+        let wear = Wear.read(CIImage(cvPixelBuffer: pixels).oriented(orientation), body: body, pose: pose, context: context)
         // The performer's own face: in the upper part of their body.
         let own = (faces.results ?? []).first { face in
             let box = flip(face.boundingBox)

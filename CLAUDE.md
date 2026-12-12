@@ -37,7 +37,7 @@ Harry has no paid Apple developer account. The app is signed with his free Apple
 ## Commands
 
 ```sh
-scripts/test.sh                                   # tests (141)
+scripts/test.sh                                   # tests (144)
 swift run camlab listen <audio> --csv out.csv   # laughs the phone would hear
 swift run camlab auto out.csv [--scale 0.6]     # replay the automatic level
 swift run camlab replay lab-out/corpus/*.csv --quiet   # automatic level and music gate over many recordings
@@ -45,6 +45,7 @@ swift run camlab faces <photo>... --detail      # score photos
 swift run camlab look <photo> --out x.jpg       # finish a photo (crop, look, labels)
 swift run camlab stage <photo>... [--out dir] [--mark x,y]   # comedian mode: who is found, scores, the two cuts
 scripts/pull.sh [show id | --list]                # phone unlocked: copy shows into lab-out/shows (photos, log, readings, small pictures)
+swift run camlab wear <photo>...                # comedian mode: how alike the people in the pictures look, pair by pair
 swift run camlab learn lab-out/shows/*          # per show: photos by trigger and their fate, passed over, near misses, score against the verdicts
 scripts/install.sh                                # build, sign, install on the plugged in iPhone
 scripts/selftest.sh [comedian|crowd] [aim]              # phone unlocked: start a show, stop at 4 s, print stop time, screen stalls and what was written for learning
@@ -100,6 +101,8 @@ I can run the tests, the lab, an iOS compile, an install and a launch (`xcrun de
 ## State on 12 December 2026
 
 The app is also on Harry's iPhone 18 Pro since 12 December 2026 (same build, 0.9.5). With both phones plugged in, `install.sh`, `selftest.sh`, `pull.sh` and `tour.sh` take the first iPhone that `devicectl` lists, which was the 18 Pro: set `DEVICE=<id>` to choose. The self-test prints a `gear` report (`Camera.gear`): lenses, zoom steps, photo sizes, aperture, exposure signals, what the photo output has switched on. Read on both phones 12 Dec: the 18 Pro has its long lens at 4x (15 Pro Max: 5x), 48 megapixel sensors behind all three lenses (15: main lens only), a main lens aperture from f/1.48 to f/4 that the system moves by itself (iOS 27 API in `AVCaptureDevice.h`), five exposure signals all on by default, and a balanced photo in about 0.25 s (15: 0.4 to 0.8 s). Version 0.9.6 makes the app read the phone and hard code no model: `Lenses` (CamCore, tested) is filled by `Camera.lenses` from the lens switch-overs and `secondaryNativeResolutionZoomFactors`, and gives the zoom menu and comedian mode's longest zoom (15 Pro Max: 0.5, 1, 2, 5; 18 Pro: 0.5, 1, 2, 4, 8, both read on the phones). On iOS 27 with exposure signals on offer, `Camera.tune` keeps only motion and flicker (seen set on the 18 Pro). `Camera.kit` puts stops, reach, aperture and signals into the settings line. `scripts/selftest.sh comedian sharp` shoots at the last two stops and at twice the reach into `Documents/sharp` on the phone; the one run so far was in the dark (black photos), so whether 8x on the 18 Pro is truly sharper than 4x enlarged is not shown (`ISA.md` C141).
+
+Version 0.9.7 follows the sixth home test, the first on the 18 Pro (42 s, Harry then his son, both in dark tops; the son got no photo and no number). Two causes, both read from the pulled show: the chest colours of the two matched at 0.9 so no second act was counted, and the in-between photo (every 20 s) fell outside the son's 15 s. New: `Wear` reads head, chest and thighs, laid on the pose's joints (`Wear.places`), with `Acts.other` 0.78, `same` 0.82 and `glance` 0.6 for the cues' single look (set with the new `camlab wear <frames>`, which prints every pair's likeness; Vision's feature print was tried there and separated worse). `Roster.least` (3 of each cut): a first photo 3 s after a performer is known, then every `Roster.eager` 7 s while short, kept even under the floor, for at most `eagerFor` 150 s. Tested on the Mac and on eight frames only; not seen with people (`ISA.md` C144, C145).
 
 Version 0.9.5 follows the fifth home test (32 s; the face cue caught an arm thrown out, but no close cut was kept and the gesture cue slept). Replayed on the 61 stored frames of the home tests (`camlab stage lab-out/shows/*/frames/*.jpg`, which now prints the pose's parts and joints): `StageShot.faceSeen` stretches Apple's face quality (0.05 to 0.45; it never passed 0.28 on those frames) and is mild on a half turned face (Vision's yaw comes in 45 degree steps), an arm is all the way out at 0.85 torsos, `GestureCue` fires at 0.45 (ordinary frames stayed under 0.25). Burst lines carry `camera_ms` beside `took_ms`: the fifth test's gaps were 0.6 to 0.75 s where 0.4 was expected and the log could not say why. Not seen with a person: `ISA.md` C137, C138.
 

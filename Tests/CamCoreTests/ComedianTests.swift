@@ -124,6 +124,53 @@ import Testing
     }
 }
 
+@Suite struct LeastTests {
+    static func photo(_ who: Int, _ cut: Cut) -> PhotoRecord {
+        PhotoRecord(id: "x", laugh: 0, taken: Date(), score: 0.1, laughing: 0, faces: [], who: who, cut: cut)
+    }
+
+    @Test func aPerformerIsShortUntilThreeOfEachCut() {
+        var photos: [PhotoRecord] = []
+        #expect(Roster.short(photos, who: nil))
+        #expect(Roster.short(photos, who: 1))
+        photos += (0..<3).map { _ in Self.photo(1, .wide) }
+        #expect(Roster.short(photos, who: 1))
+        #expect(!Roster.short(photos, who: 1, cut: .wide))
+        #expect(Roster.short(photos, who: 1, cut: .close))
+        photos += (0..<3).map { _ in Self.photo(1, .close) }
+        #expect(!Roster.short(photos, who: 1))
+        // Somebody else's pictures do not count.
+        #expect(Roster.short(photos, who: 2))
+    }
+
+    /// The sixth home test: two people in dark tops, one in dark jeans and
+    /// bald, one in light jeans with dark hair. Likeness as read off the
+    /// stored frames: the same person 0.81 and up, the two 0.75 and under.
+    @Test func theLinesSitBetweenOnePersonAndTwo() {
+        let acts = Acts()
+        #expect(acts.other > 0.75 && acts.other < 0.81)
+        #expect(acts.same >= acts.other)
+        #expect(acts.glance < acts.other)
+    }
+
+    @Test func thePartsOfABodyAreLaidOnItsJoints() throws {
+        let pose = Pose(joints: [.nose: CGPoint(x: 0.5, y: 0.3), .leftShoulder: CGPoint(x: 0.56, y: 0.36),
+                                 .rightShoulder: CGPoint(x: 0.44, y: 0.36), .leftHip: CGPoint(x: 0.54, y: 0.56),
+                                 .rightHip: CGPoint(x: 0.46, y: 0.56), .leftKnee: CGPoint(x: 0.54, y: 0.72),
+                                 .rightKnee: CGPoint(x: 0.46, y: 0.72)], aspect: 0.75)
+        let places = try #require(Wear.places(of: pose))
+        #expect(places.count == 3)
+        #expect(places[0].maxY <= 0.36 + 0.03)                              // head over the shoulders
+        #expect(places[1].minY > 0.36 && places[1].maxY < 0.56)             // chest between shoulders and hips
+        #expect(places[2].minY > 0.56 && places[2].maxY < 0.72)             // thighs between hips and knees
+        // An arm thrown out moves none of them.
+        var out = pose
+        out.joints[.rightWrist] = CGPoint(x: 0.1, y: 0.36)
+        #expect(Wear.places(of: out) == places)
+        #expect(Wear.places(of: Pose(joints: [.nose: CGPoint(x: 0.5, y: 0.3)], aspect: 0.75)) == nil)
+    }
+}
+
 @Suite struct ActsTests {
     static func shirt(_ r: UInt8, _ g: UInt8, _ b: UInt8) -> Wear {
         Wear(rgba: (0..<64).flatMap { _ in [r, g, b, 255] })!

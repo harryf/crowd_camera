@@ -3,6 +3,7 @@ import CoreImage
 import CamCore
 import Foundation
 import SoundAnalysis
+import Vision
 
 // camlab: runs the phone's logic on the Mac over real material.
 //   camlab listen <audio file> [--window 1.0] [--overlap 0.75] [--csv out.csv]
@@ -265,6 +266,50 @@ func learn(_ args: [String]) throws {
     }
 }
 
+/// How alike the people in a set of pictures look to `Wear`: every pair,
+/// whole and per part (head, chest, thighs).
+func wear(_ paths: [String]) throws {
+    var found: [(String, Wear)] = []
+    for path in paths {
+        let url = URL(fileURLWithPath: path)
+        let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true,
+                                        kCGImageSourceCreateThumbnailWithTransform: true,
+                                        kCGImageSourceThumbnailMaxPixelSize: 2000]
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary),
+              let shot = Optional(try StageScorer.score(image)), let body = shot.body,
+              let wear = Wear.read(CIImage(cgImage: image), body: body, pose: shot.pose, context: LookEngine.context) else {
+            print("\(url.lastPathComponent): nobody found"); continue
+        }
+        found.append((url.deletingPathExtension().lastPathComponent, wear))
+    }
+    func two(_ x: Double) -> String { "\((x * 100).rounded() / 100)" }
+    // An experiment beside it: Vision's feature print of the person.
+    var prints: [String: VNFeaturePrintObservation] = [:]
+    for path in paths {
+        let url = URL(fileURLWithPath: path)
+        let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true,
+                                        kCGImageSourceCreateThumbnailWithTransform: true,
+                                        kCGImageSourceThumbnailMaxPixelSize: 2000]
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary),
+              let body = try StageScorer.score(image).body else { continue }
+        let w = Double(image.width), h = Double(image.height)
+        let box = CGRect(x: body.minX * w, y: body.minY * h, width: body.width * w, height: body.height * h).integral
+        guard let crop = image.cropping(to: box) else { continue }
+        let request = VNGenerateImageFeaturePrintRequest()
+        try VNImageRequestHandler(cgImage: crop).perform([request])
+        if let print = request.results?.first { prints[url.deletingPathExtension().lastPathComponent] = print }
+    }
+    for (i, a) in found.enumerated() {
+        for b in found.dropFirst(i + 1) {
+            var far: Float = -1
+            if let p = prints[a.0], let q = prints[b.0] { try? p.computeDistance(&far, to: q) }
+            print("\(a.0) \(b.0) \(two(a.1.like(b.1))) parts \(a.1.parts(like: b.1).map(two).joined(separator: " ")) print \(two(Double(far)))")
+        }
+    }
+}
+
 /// Comedian mode on photos of a stage: who is found, what the photo is worth
 /// as a close and as a wide picture, and with --out the two cuts as files.
 func stage(_ args: [String]) throws {
@@ -336,6 +381,7 @@ do {
     case "auto": try auto(Array(arguments.dropFirst()))
     case "replay": try replay(Array(arguments.dropFirst()))
     case "stage": try stage(Array(arguments.dropFirst()))
+    case "wear": try wear(Array(arguments.dropFirst()))
     case "learn": try learn(Array(arguments.dropFirst()))
     default: throw LabError.usage("listen <audio> | replay <csv>... | auto <csv> | faces <image>... | look <photo> --out <file> | stage <image>... [--out <folder>] [--mark x,y] | learn <show folder>...")
     }
