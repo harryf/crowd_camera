@@ -21,6 +21,9 @@ protocol Director: AnyObject {
     var stage: Stage { get set }
     /// The slowest shutter allowed, as a part of a second (60 is 1/60 s).
     var shutter: Int32 { get }
+    /// Should a burst ask the camera for speed before polish? Right on a
+    /// lit stage where moments are short, wrong in a dark room.
+    var quickBursts: Bool { get }
     /// The widest photo wanted, in pixels along the long side.
     var photoWidth: Int32 { get }
     /// The lines this mode decides by, for the first note of a show's log.

@@ -338,8 +338,9 @@ final class Camera: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputSampl
         seen += (request.results ?? []).map(\.boundingBox)
     }
 
-    /// Takes one still and hands back the HEIC data.
-    func shoot() async throws -> Data {
+    /// Takes one still and hands back the HEIC data. `quick`: the camera
+    /// is asked for speed before polish, for a burst on a lit stage.
+    func shoot(quick: Bool = false) async throws -> Data {
         try await withCheckedThrowingContinuation { (done: CheckedContinuation<Data, Error>) in
             queue.async {
                 guard self.session.isRunning else { done.resume(throwing: CameraError.notRunning); return }
@@ -350,7 +351,7 @@ final class Camera: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputSampl
                     settings = AVCapturePhotoSettings()
                 }
                 settings.flashMode = .off
-                settings.photoQualityPrioritization = .balanced
+                settings.photoQualityPrioritization = quick ? .speed : .balanced
                 settings.maxPhotoDimensions = self.output.maxPhotoDimensions
                 if let connection = self.output.connection(with: .video), let rotation = self.rotation {
                     let angle = rotation.videoRotationAngleForHorizonLevelCapture

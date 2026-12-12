@@ -1,6 +1,6 @@
 ---
 phase: climbing
-progress: 83/139
+progress: 85/142
 task: iPhone app photographing comedy shows: the laughing audience (built), the comedian (next)
 slug: crowd-camera
 project: crowd-camera
@@ -174,7 +174,10 @@ Round 6 (11 Dec, evening), Harry: "If a show folder is created but contains no i
 - [x] C127: The zoom keeps the whole body in the picture and steps out when it is cut off. Probe: `StageTests`; replay on the third test's boxes (asks 2.6x where the phone was at 3.4x).
 - [ ] C128: On the phone a performer standing off to a side is whole in the wide cut. Probe: pull, eyes.
 - [ ] C129: At a hand-over no face or act-out cue fires and the new person's first photos carry the new number. Probe: pull of a test with two people.
-- [ ] C130: A face pulled toward the lens takes a burst; a blink does not; walking up to the phone gives no photo and no new act. Probe: pull, eyes.
+- [x] C130: A face pulled toward the lens takes a burst; a blink does not; walking up to the phone gives no photo and no new act. Probe: fourth home test, pulled: `face` cue on a raised fist and open mouth, the shut-eyed frame dropped, acts 1 to the end.
+- [x] C132: A comedian burst asks the camera for speed. Probe: self-test on the phone, quick photos about 100 ms against 400 to 800 ms.
+- [ ] C133: On the phone a comedian burst comes at about three photos a second and the photos are good enough. Probe: `took_ms` in a pulled show, eyes.
+- [ ] C134: The zoom steps out within about a second when the performer nears an edge. Probe: pull, `zoom` lines against the boxes.
 - [x] C131: Closed eyes are no expression and halve a calm close cut. Probe: `MienTests`, `StageShotTests`; the blink photo of the third test reads eye 0.11.
 - [x] A6: A mode that is not built can be neither chosen nor started. Probe: `Mode.ready` test; rg for a mode picker in `App/`.
 - [x] A4: Anti: the app only reads the calendar. It never writes, changes or deletes an event. Probe: rg for writes on the event store.
@@ -302,8 +305,12 @@ Round 6 (11 Dec, evening), Harry: "If a show folder is created but contains no i
 - 12 Dec, 0.9.1: `scripts/test.sh` 131 tests in 25 suites pass (9 new); `camlab stage` prints the face measures, run on 17 faces, seven read by eye (grin and laugh over 0.6, calm talking near 0, an open mouth mid word also 0.66); xcodebuild BUILD SUCCEEDED with no warning from our code. C123 to C126 not seen.
 - 12 Dec 14:15, third home test (93 s, 0.9.1, Harry then his daughter), pulled and read: 5 bursts, 6 kept; acts 2 for 2 people; Harry cut off at the left edge at 3.4x; photos 4032 by 3024 though `photo_size` said 5712 in use; `took_ms` about 520 then 800 a photo; the face cue fired at the hand-over (her face against his rest) and kept a blink; the gesture cue fired when Harry walked in; two photos of her named comedian-01.
 - 12 Dec, 0.9.2: SDK header `AVCapturePhotoOutput.h` lines 114 and 545 read (24 MP only via deferred delivery); `scripts/test.sh` 135 tests in 25 suites pass.
+- 12 Dec 14:31, fourth home test (24 s, 0.9.2, one person), pulled and read: zoom 2x; one `face` burst, right two frames kept, third marked shut; `took_ms` 550, 1403, 2219 at 12 MP; acts 1 also while walking up; the body at the left edge for the last 5 s and no step out; close cut 733 px wide.
+- 12 Dec, 0.9.3: self-test on the phone times photos: balanced 791 747 781 and 527 421 398 ms, quick 99 89 92 and 103 99 100 ms (comedian); the same in crowd mode. 135 tests pass.
 
 ## Remaining Work
+
+- Crowd bursts run at about one photo a second (balanced processing). Try quick photos in a dark room before changing it.
 
 - 0.9.2: a home test with two people and faces toward the lens, then a pull: C128 to C130. Burst speed at 12 MP against the 800 ms seen at the 24 MP request.
 

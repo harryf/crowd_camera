@@ -34,6 +34,8 @@ final class CrowdDirector: Director {
     }
 
     let photoWidth: Int32 = 4032
+    /// The crowd sits in the dark: the camera's fuller processing stays.
+    let quickBursts = false
 
     func choose(from photos: [Data], have: [PhotoRecord], keep: Int, cue: Cue) async -> Verdict {
         let shots = await Self.score(photos)

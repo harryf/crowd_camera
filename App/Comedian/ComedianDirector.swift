@@ -17,6 +17,8 @@ final class ComedianDirector: Director {
     /// delivery, where the Photos library finishes the photo later: no use
     /// to a show that scores and keeps its photos itself.
     let photoWidth: Int32 = 4032
+    /// An act-out is over in a second, and the stage is lit.
+    let quickBursts = true
     var stage = Stage.middle { didSet { aim.set(stage, zoom) } }
     private(set) var ready = false
 
@@ -49,7 +51,7 @@ final class ComedianDirector: Director {
         ["floor": floor, "keep_each": each, "steady_every": steadyEvery, "gesture_on": gesture.on, "gesture_off": gesture.off,
          "gesture_rest": gesture.rest, "acts_same": acts.same, "acts_other": acts.other, "acts_gap": acts.gap,
          "acts_window": acts.window, "acts_patience": acts.patience, "face_on": faceCue.on, "face_off": faceCue.off,
-         "face_rest": faceCue.rest, "face_memory": neutral.memory, "face_fewest": neutral.fewest, "photo_width": Int(photoWidth), "zoom_side": StageFraming.side,
+         "face_rest": faceCue.rest, "face_memory": neutral.memory, "face_fewest": neutral.fewest, "photo_width": Int(photoWidth), "quick_bursts": quickBursts, "zoom_side": StageFraming.side,
          "zoom_over": StageFraming.over,
          "looks_per_second": 3, "zoom_pause": 1.5, "stage_x": stage.x, "stage_y": stage.y,
          "stage_marked": stage.marked]
@@ -141,8 +143,14 @@ final class ComedianDirector: Director {
         }
         if sight.cue != nil { lastShot = time }
         // The body should fill the picture: say so when it is far off.
-        // Out at once when the body nears an edge, in only for a clear gain.
-        if boxes.count >= 6, time - lastFit >= 3 {
+        // Out within a second when the body nears an edge, in only for a
+        // clear gain and after a longer look.
+        let most = Camera.zoomStops().last ?? 1
+        if boxes.count >= 3, time - lastFit >= 1,
+           case let out = StageFraming.zoom(now: zoom, boxes: Array(boxes.suffix(3)), most: most), out < zoom * 0.95 {
+            sight.fit = out
+            lastFit = time
+        } else if boxes.count >= 6, time - lastFit >= 3 {
             let fit = StageFraming.zoom(now: zoom, boxes: boxes, most: Camera.zoomStops().last ?? 1)
             if fit < zoom * 0.95 || fit > zoom * 1.25 {
                 sight.fit = fit

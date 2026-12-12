@@ -23,6 +23,16 @@ enum SelfTest {
         say("motion: \(show.motionWord)")
         say("stage: \(show.sightWord)")
         say("notes: \(notes(show))")
+        // How long one photo takes, both ways of asking.
+        for quick in [false, true, false, true] {
+            var times: [Int] = []
+            for _ in 0..<3 {
+                let from = Date()
+                guard (try? await show.camera.shoot(quick: quick)) != nil else { break }
+                times.append(Int(Date().timeIntervalSince(from) * 1000))
+            }
+            say("photo \(quick ? "quick" : "balanced"): \(times) ms")
+        }
         let before = Date()
         await show.stop()
         say("stop returned after \(Int(Date().timeIntervalSince(before) * 1000)) ms, phase \(show.phase)")

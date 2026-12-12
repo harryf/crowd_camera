@@ -476,7 +476,8 @@ final class Show: ObservableObject {
         } else {
             stageMark = nil
         }
-        if let fit = sight.fit, zoom == 0, burst == nil {
+        // Stepping out may not wait for a burst to end: the body is leaving the picture.
+        if let fit = sight.fit, zoom == 0, burst == nil || fit < zoomNow {
             if let show = record { store.log(show, "zoom", ["from": zoomNow, "to": fit]) }
             zoomTo(fit)
         }
@@ -663,7 +664,7 @@ final class Show: ObservableObject {
         while phase == .running, !moving, photos.count < most,
               wanted.map({ photos.count < $0 }) ?? (laughing || photos.count < fewest) {
             do {
-                photos.append(try await camera.shoot())
+                photos.append(try await camera.shoot(quick: director.quickBursts))
                 took.append(Int(Date().timeIntervalSince(seen) * 1000))
             } catch {
                 if let show = record { store.log(show, "shot_failed", ["error": "\(error)"]) }
