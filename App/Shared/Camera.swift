@@ -61,15 +61,18 @@ final class Camera: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputSampl
         return CGFloat(truncating: first)
     }
 
-    /// The zoom steps worth offering, as the Camera app would print them.
+    /// What this phone's lenses can do, as the phone reports it.
+    static func lenses() -> Lenses {
+        guard let device = backCamera() else { return .plain }
+        return Lenses(switches: device.virtualDeviceSwitchOverVideoZoomFactors.map { Double(truncating: $0) },
+                      crops: device.activeFormat.secondaryNativeResolutionZoomFactors.map { Double($0) },
+                      widest: device.constituentDevices.first?.deviceType == .builtInUltraWideCamera)
+    }
+
+    /// The zoom steps worth offering, as the Camera app would print them:
+    /// every zoom that is sharp on this phone.
     static func zoomStops() -> [Double] {
-        guard let device = backCamera() else { return [1] }
-        let one = base(device)
-        var stops: [Double] = one > 1 ? [0.5, 1, 2] : [1, 2]
-        if let tele = device.virtualDeviceSwitchOverVideoZoomFactors.dropFirst().first {
-            stops.append((Double(truncating: tele) / Double(one) * 10).rounded() / 10)
-        }
-        return stops
+        return lenses().stops
     }
 
     static func allowed() async -> Bool {
@@ -276,6 +279,17 @@ final class Camera: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputSampl
                 device.activeMaxExposureDuration = quick
             }
             if device.isExposureModeSupported(.continuousAutoExposure) { device.exposureMode = .continuousAutoExposure }
+            // A phone whose aperture moves: the system may close it for a
+            // group of faces, a page of text or a point of light. Shows are
+            // dark and want the light, so only the signals that help a
+            // moving person under stage lamps stay on.
+            if #available(iOS 27.0, *) {
+                let offered = device.supportedExposureSignals
+                if !offered.isEmpty {
+                    device.automaticallyEnablesExposureSignals = false
+                    device.enabledExposureSignals = offered.intersection([.subjectMotion, .flicker])
+                }
+            }
             if device.isFocusModeSupported(.continuousAutoFocus) { device.focusMode = .continuousAutoFocus }
             if format.videoSupportedFrameRateRanges.contains(where: { $0.minFrameRate <= 15 && $0.maxFrameRate >= 15 }) {
                 let slow = CMTime(value: 1, timescale: 15)
@@ -306,6 +320,7 @@ final class Camera: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputSampl
                 }
                 lines.append(line)
             }
+            lines.append("sharp crops: this format \(format.secondaryNativeResolutionZoomFactors.map { two(Double($0)) }), upscaled past \(two(Double(format.videoZoomFactorUpscaleThreshold))); per lens \(device.constituentDevices.map { lens in "\(lens.deviceType.rawValue.replacingOccurrences(of: "AVCaptureDeviceTypeBuiltIn", with: "")) \(Set(lens.formats.flatMap { $0.secondaryNativeResolutionZoomFactors }).sorted().map { two(Double($0)) })" })")
             lines.append("format \(size.width)x\(size.height), photo widths \(format.supportedMaxPhotoDimensions.map { Int($0.width) }), in use \(output.maxPhotoDimensions.width), ISO \(Int(format.minISO)) to \(Int(format.maxISO)), shutter \(two(format.minExposureDuration.seconds * 1000)) to \(two(format.maxExposureDuration.seconds * 1000)) ms, longest set \(two(device.activeMaxExposureDuration.seconds * 1000)) ms")
             lines.append("now: lens in use \(device.activePrimaryConstituent?.deviceType.rawValue ?? "?"), f/\(two(Double(device.lensAperture))), ISO \(Int(device.iso)), shutter \(two(device.exposureDuration.seconds * 1000)) ms")
             if #available(iOS 27.0, *) {
@@ -318,6 +333,21 @@ final class Camera: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputSampl
             lines.append("focus: face driven \(device.isFaceDrivenAutoFocusEnabled), exposure face driven \(device.isFaceDrivenAutoExposureEnabled), low light boost \(device.isLowLightBoostSupported)")
             return lines
         }
+    }
+
+    /// What this phone's camera can do and what the app set, for the
+    /// show's settings line.
+    var kit: [String: Any] {
+        let lenses = Self.lenses()
+        var facts: [String: Any] = ["zoom_stops": lenses.stops, "zoom_reach": lenses.reach]
+        guard let device else { return facts }
+        facts["f_number"] = (Double(device.lensAperture) * 100).rounded() / 100
+        if #available(iOS 27.0, *) {
+            let format = device.activeFormat
+            facts["f_range"] = [Double(format.minLensAperture), Double(format.maxLensAperture)].map { ($0 * 100).rounded() / 100 }
+            facts["exposure_signals"] = device.enabledExposureSignals.map { $0.rawValue.replacingOccurrences(of: "AVCaptureDeviceExposureSignal", with: "") }.sorted()
+        }
+        return facts
     }
 
     /// The room's light as the camera sees it now.

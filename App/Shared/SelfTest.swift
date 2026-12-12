@@ -41,7 +41,25 @@ enum SelfTest {
         say("notes: \(notes(show))")
         say("phone: \(Build.facts)")
         for line in await show.camera.gear() { say("gear: \(line)") }
-        say("zoom stops offered: \(Camera.zoomStops())")
+        say("zoom stops offered: \(Camera.zoomStops()), reach \(Camera.lenses().reach); kit \(show.camera.kit)")
+        // `-selftest sharp`: is the longest sharp zoom truly sharper than
+        // the lens before it, enlarged? Photos go into Documents/sharp for
+        // the Mac to compare. Point the phone at something with detail.
+        if CommandLine.arguments.contains("sharp") {
+            let stops = Camera.zoomStops()
+            let folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("sharp")
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            for stop in Array(stops.suffix(2)) + [(stops.last ?? 1) * 2] {
+                show.camera.setZoom(stop)
+                try? await Task.sleep(for: .seconds(2.5))
+                if let photo = try? await show.camera.shoot() {
+                    try? photo.write(to: folder.appendingPathComponent("z\(Int(stop * 10)).heic"))
+                    say("sharp: \(stop)x, \(photo.count / 1000) KB, light \(show.camera.light)")
+                } else {
+                    say("sharp: \(stop)x failed")
+                }
+            }
+        }
         // How long one photo takes, both ways of asking.
         for quick in [false, true, false, true] {
             var times: [Int] = []

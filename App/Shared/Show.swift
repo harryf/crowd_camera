@@ -197,6 +197,7 @@ final class Show: ObservableObject {
                      "gate_longest_hold": gate.longestHold,
                      "still_every": Study.stillEvery, "still_side": Study.stillSide, "shot_side": Study.shotSide]) { _, new in new }
         lines.merge(director.lines) { _, new in new }
+        lines.merge(camera.kit) { _, new in new }
         store.log(show, "settings", lines)
     }
 

@@ -1,6 +1,6 @@
 ---
 phase: climbing
-progress: 87/147
+progress: 89/151
 task: iPhone app photographing comedy shows: the laughing audience (built), the comedian (next)
 slug: crowd-camera
 project: crowd-camera
@@ -181,6 +181,10 @@ Round 6 (11 Dec, evening), Harry: "If a show folder is created but contains no i
 - [ ] C135: After Aim then Start the screen shows the count over the live picture, then "Starting", then the show, and never the first screen. Probe: Harry's eyes.
 - [ ] C137: A calm or half turned face at home distance gets a close cut, and one arm thrown out fires the gesture cue. Probe: pull, burst lines, eyes.
 - [ ] C138: The burst log says where the time between photos goes. Probe: `camera_ms` against `took_ms` in a pulled show.
+- [x] C140: The app reads the sharp zooms from the phone, with no model in the code. Probe: self-test on both phones, 12 Dec 15:20: 15 Pro Max [0.5, 1, 2, 5], 18 Pro [0.5, 1, 2, 4, 8].
+- [ ] C141: On the 18 Pro a photo at 8x holds more detail than one at 4x enlarged. Probe: `scripts/selftest.sh comedian sharp` with the phone pointed at print or a bookshelf, the photos compared on the Mac.
+- [x] C142: On a phone with exposure signals only motion and flicker stay on, and the system no longer chooses. Probe: gear report on the 18 Pro, 12 Dec 15:20.
+- [ ] C143: Switching the signals off costs nothing in a dark room and the photos are no worse. Probe: a show on the 18 Pro, `f_number` and ISO in the log, eyes.
 - [x] C139: On the stored frames the new gesture line fires on the two act-outs and on no other frame. Probe: `camlab stage` over 61 frames, 12 Dec 15:00: 0.89 and 0.6, the rest 0.24 and under.
 - [x] C136: Between the count and the show the phase is never idle. Probe: `scripts/selftest.sh comedian aim` on the phone, 12 Dec 14:50: countdown, opening, framing.
 - [x] C131: Closed eyes are no expression and halve a calm close cut. Probe: `MienTests`, `StageShotTests`; the blink photo of the third test reads eye 0.11.
