@@ -203,6 +203,55 @@ import Testing
         #expect(acts.count == 3)
     }
 
+    /// Half red, half black: near red, but not plainly red.
+    static let mixed = Wear(rgba: (0..<64).flatMap { i -> [UInt8] in i < 44 ? [200, 30, 30, 255] : [20, 20, 20, 255] })!
+
+    @Test func anEmptyStageTakesAwayTheBenefitOfTheDoubt() {
+        var t = 0.0
+        func run(_ wear: Wear?, _ looks: Int, _ acts: inout Acts) -> Int? {
+            var who: Int?
+            for _ in 0..<looks { who = acts.feed(time: t, wear: wear); t += 0.33 }
+            return who
+        }
+        // Somebody a little unlike walks on after two seconds of nobody:
+        // a new person as soon as they have been looked at.
+        var handOver = Acts()
+        #expect(run(Self.red, 9, &handOver) == 1)
+        #expect(run(nil, 6, &handOver) == 1)
+        #expect(handOver.fresh == false)
+        #expect(run(Self.mixed, 6, &handOver) == 2)
+        // The same unlikeness without the gap is put up with.
+        var onStage = Acts()
+        #expect(run(Self.red, 9, &onStage) == 1)
+        #expect(run(Self.mixed, 6, &onStage) == 1)
+        // The same person stepping off and back keeps their number.
+        var back = Acts()
+        #expect(run(Self.red, 9, &back) == 1)
+        #expect(run(nil, 6, &back) == 1)
+        #expect(run(Self.red, 6, &back) == 1)
+        #expect(back.count == 1)
+        // A blink of the detector is no gap.
+        var blink = Acts()
+        #expect(run(Self.red, 9, &blink) == 1)
+        #expect(run(nil, 2, &blink) == 1)
+        #expect(run(Self.mixed, 6, &blink) == 1)
+    }
+
+    @Test func aZoomDoesNotHandANewcomerTheLastPersonsNumber() {
+        var acts = Acts()
+        var t = 0.0
+        func run(_ wear: Wear?, _ looks: Int) -> Int? {
+            var who: Int?
+            for _ in 0..<looks { who = acts.feed(time: t, wear: wear); t += 0.33 }
+            return who
+        }
+        #expect(run(Self.red, 9) == 1)
+        #expect(run(nil, 6) == 1)
+        #expect(run(Self.blue, 2) == 1)   // walking on, not yet judged
+        acts.rebase()                     // the zoom follows the newcomer
+        #expect(run(Self.blue, 8) == 2)
+    }
+
     @Test func armsAcrossTheChestDoNotMakeANewPerson() {
         var acts = Acts()
         var t = 0.0

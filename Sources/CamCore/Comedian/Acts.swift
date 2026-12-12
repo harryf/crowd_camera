@@ -168,6 +168,12 @@ public struct Acts: Sendable {
     /// the cues, which cannot wait two seconds. Laxer than `other`, since
     /// one look in a gesture reads lower than the mean of six.
     public var glance: Double
+    /// Seconds of empty stage after which whoever appears has to prove
+    /// they are the same person: a hand-over often looks like this. A
+    /// comedian who steps off and comes back passes the proof.
+    public var pause = 1.5
+    /// Somebody has appeared after an empty moment and is not yet judged.
+    public private(set) var fresh = false
 
     /// Set on the sixth home test (two people in dark tops, 8 frames):
     /// the same person 0.81 to 0.97, also with an arm thrown out; the two
@@ -202,7 +208,9 @@ public struct Acts: Sendable {
     /// looks are taken as the current person's clothes, not compared.
     public mutating func rebase() {
         recent = []
-        rebasing = current != nil
+        // Not for somebody who has just appeared after an empty stage:
+        // a newcomer's clothes must not be written over the last person's.
+        rebasing = current != nil && !fresh
     }
 
     /// One look at the stage. `wear` is nil when nobody stands there.
@@ -215,8 +223,15 @@ public struct Acts: Sendable {
                 recent = []
                 unlikeSince = nil
                 rebasing = false
+                fresh = false
             }
             return current
+        }
+        if let since = emptySince, current != nil, time - since >= pause {
+            // Looks from before the gap say nothing about who this is.
+            fresh = true
+            recent = []
+            rebasing = false
         }
         emptySince = nil
         recent.append(wear)
@@ -234,6 +249,16 @@ public struct Acts: Sendable {
             // The mean of the last looks still carries a disturbance for
             // two seconds after it is over; a look that is plainly the
             // current person ends the doubt at once.
+            if fresh {
+                // After an empty stage there is no benefit of the doubt:
+                // plainly the same person, or somebody else at once.
+                fresh = false
+                if likeness >= same {
+                    unlikeSince = nil
+                    return current
+                }
+                unlikeSince = time - patience
+            }
             if likeness >= other || wear.like(known[current - 1]) >= same {
                 unlikeSince = nil
                 // What they wear is learned a little better with every sure look.

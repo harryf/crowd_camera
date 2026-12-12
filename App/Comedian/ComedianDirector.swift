@@ -50,7 +50,7 @@ final class ComedianDirector: Director {
     var lines: [String: Any] {
         ["floor": floor, "keep_each": each, "steady_every": steadyEvery, "gesture_on": gesture.on, "gesture_off": gesture.off,
          "gesture_rest": gesture.rest, "acts_same": acts.same, "acts_other": acts.other, "acts_gap": acts.gap,
-         "acts_window": acts.window, "acts_patience": acts.patience, "acts_glance": acts.glance,
+         "acts_window": acts.window, "acts_patience": acts.patience, "acts_glance": acts.glance, "acts_pause": acts.pause,
          "least_each": Roster.least, "eager_every": Roster.eager, "eager_for": Roster.eagerFor, "first_after": Roster.first, "face_on": faceCue.on, "face_off": faceCue.off,
          "face_rest": faceCue.rest, "face_memory": neutral.memory, "face_fewest": neutral.fewest, "photo_width": Int(photoWidth), "quick_bursts": quickBursts, "zoom_side": StageFraming.side,
          "zoom_over": StageFraming.over,
@@ -175,7 +175,7 @@ final class ComedianDirector: Director {
         }
         sight.word = ready ? (who.map { "Comedian \($0)" } ?? "On stage") : "Stage empty"
         sight.study = ["energy": (glimpse.energy * 100).rounded() / 100, "face": (lively * 100).rounded() / 100,
-                       "near": near ? 1 : 0, "own": ((own ?? -1) * 100).rounded() / 100, "held": held ? 1 : 0, "like": (acts.likeness * 100).rounded() / 100,
+                       "near": near ? 1 : 0, "own": ((own ?? -1) * 100).rounded() / 100, "held": held ? 1 : 0, "fresh": acts.fresh ? 1 : 0, "like": (acts.likeness * 100).rounded() / 100,
                        "act": Double(acts.current ?? 0), "acts": Double(acts.count)]
         tell(sight)
     }
