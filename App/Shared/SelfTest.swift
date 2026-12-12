@@ -1,6 +1,7 @@
 import AVFoundation
 import CoreImage
 import Foundation
+import UIKit
 
 /// A run without hands, for checks from the Mac: launch the app with
 /// `-selftest` and it starts a show, stops it a few seconds in and prints how
@@ -33,6 +34,21 @@ enum SelfTest {
         let dog = Watchdog()
         dog.start()
         try? await Task.sleep(for: .seconds(1))
+        // `-selftest probe`: no show at all, one camera call at a time.
+        if CommandLine.arguments.contains("probe") {
+            let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            let filmed = scenes.contains { $0.screen.isCaptured }
+            let front = UIApplication.shared.applicationState == .active
+            say("probe app in front \(front), screen being recorded or mirrored \(filmed), camera allowed \(AVCaptureDevice.authorizationStatus(for: .video) == .authorized), protected data open \(UIApplication.shared.isProtectedDataAvailable)")
+            if CommandLine.arguments.contains("cams") {
+                await Probe.cams()
+                say("done")
+                exit(0)
+            }
+            await Probe.go()
+            say("done")
+            exit(0)
+        }
         // `-selftest comedian` runs the other mode; the setting is put back.
         let usual = show.mode
         if CommandLine.arguments.contains("comedian") { show.mode = .comedian }
