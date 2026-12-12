@@ -1,6 +1,6 @@
 # Comedy Cam
 
-An iPhone app for IN YOUR FACE shows, with two modes. Crowd mode photographs the audience and is what this page describes. Comedian mode, for a second phone facing the stage, is planned and not built. Until December 2026 the app was called Crowd Camera. On the home screen, in Settings and in the Files app it goes by the short label "IYF Cam", because the full name does not fit under the icon.
+An iPhone app for IN YOUR FACE shows, with two modes. Crowd mode photographs the audience when it laughs. Comedian mode faces the stage and follows whoever performs; it is a first version, not yet tried on a real stage. Until December 2026 the app was called Crowd Camera. On the home screen, in Settings and in the Files app it goes by the short label "IYF Cam", because the full name does not fit under the icon.
 
 In crowd mode the phone stands by the stage and faces the crowd. It listens for laughter, takes a burst of photos during each laugh, and keeps the ones with the best laughing faces. After the show you give them a look and send them to the Mac by AirDrop. They only go into the phone's Photos if you ask.
 

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Comedy Cam: how it works</title>
-<meta name="description" content="An iPhone app that photographs a comedy audience when it laughs. What it does, the algorithms inside, the iOS frameworks used and what to tune.">
+<meta name="description" content="An iPhone app that photographs a comedy show by itself, in two modes: the audience when it laughs, and the comedian on stage. The two workflows, the algorithms inside, the iOS frameworks used and what to tune.">
 <link rel="icon" href="icon.png">
 <style>
   :root {
@@ -32,8 +32,20 @@
   pre { background: var(--code); padding: .9rem 1rem; border-radius: 6px; overflow-x: auto; font: .85rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
   pre code { background: none; padding: 0; font: inherit; }
   nav.toc { margin: 1.6rem 0 0; padding: .9rem 1.1rem; background: var(--card); border: 1px solid var(--line); border-radius: 6px; }
-  nav.toc ol { margin: 0; padding-left: 1.2rem; columns: 2; column-gap: 2rem; }
-  nav.toc li { margin: .15rem 0; break-inside: avoid; }
+  nav.toc { display: grid; grid-template-columns: repeat(auto-fit, minmax(13.5rem, 1fr)); gap: .9rem 2rem; }
+  nav.toc h2 { all: unset; display: block; font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--soft); margin-bottom: .2rem; }
+  nav.toc h2 a { color: inherit; text-decoration: none; }
+  nav.toc ul { margin: 0; padding: 0; list-style: none; }
+  nav.toc li { margin: .15rem 0; }
+  .part { margin: 4.5rem 0 -1.6rem; padding: 1.1rem 1.2rem; background: var(--ink); color: var(--bg); border-radius: 6px; scroll-margin-top: 1rem; }
+  .part .kicker { font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--yellow); }
+  .part .name { font-size: 1.7rem; font-weight: 800; line-height: 1.2; margin: .1rem 0 .3rem; }
+  .part p { margin: 0; opacity: .85; font-size: .95rem; }
+  .steps { counter-reset: step; list-style: none; padding: 0; margin: 1rem 0; }
+  .steps li { counter-increment: step; position: relative; padding: 0 0 .7rem 2.6rem; }
+  .steps li::before { content: counter(step); position: absolute; left: 0; top: .1rem; width: 1.7rem; height: 1.7rem; border-radius: 50%; background: var(--yellow); color: #1c1b19; font-weight: 700; font-size: .9rem; display: grid; place-items: center; }
+  table.two td:first-child { font-weight: 600; width: 22%; }
+  table.two td { width: 39%; }
   .tablewrap { overflow-x: auto; margin: .9rem 0; }
   table { border-collapse: collapse; width: 100%; font-size: .93rem; }
   th, td { text-align: left; padding: .5rem .7rem; border-bottom: 1px solid var(--line); vertical-align: top; }
@@ -54,7 +66,8 @@
     body { font-size: 16px; }
     h1 { font-size: 1.6rem; }
     header.top img { width: 60px; height: 60px; border-radius: 14px; }
-    nav.toc ol { columns: 1; }
+    .part .name { font-size: 1.35rem; }
+    table.two { min-width: 34rem; }
   }
 </style>
 </head>
@@ -64,75 +77,150 @@
   <img src="icon.png" alt="The Comedy Cam app icon: a camera whose lens is the IN YOUR FACE Comedy logo">
   <div>
     <h1>Comedy Cam</h1>
-    <p class="lede">An iPhone app that photographs a comedy show when the room laughs: the audience today, the comedian next. This page is for a developer who wants to know how it works and what to adjust.</p>
+    <p class="lede">An iPhone app that photographs a comedy show by itself. It has two modes: one faces the audience and shoots when it laughs, the other faces the stage and follows the comedian. This page is for a developer who wants to know how it works and what to adjust.</p>
   </div>
 </header>
 
 <main>
 
 <nav class="toc" aria-label="Contents">
-  <ol>
-    <li><a href="#brief">What it does</a></li>
-    <li><a href="#modes">Two modes, one show</a></li>
-    <li><a href="#flow">The path of a laugh</a></li>
-    <li><a href="#listen">Hearing the room</a></li>
-    <li><a href="#trigger">Deciding it is a laugh</a></li>
-    <li><a href="#auto">Learning the room</a></li>
-    <li><a href="#music">Music and other sounds</a></li>
-    <li><a href="#camera">The camera and the burst</a></li>
-    <li><a href="#framing">Zooming to the crowd</a></li>
-    <li><a href="#motion">Standing still, and moved</a></li>
-    <li><a href="#faces">Scoring faces</a></li>
-    <li><a href="#people">Not the same people every time</a></li>
-    <li><a href="#keep">Which photos stay</a></li>
-    <li><a href="#name">Naming the show</a></li>
-    <li><a href="#look">The look after the show</a></li>
-    <li><a href="#out">Sharing, labels, Photos</a></li>
-    <li><a href="#learn">Learning from a show</a></li>
-    <li><a href="#tune">What to tune, in one table</a></li>
-    <li><a href="#lab">The Mac lab</a></li>
-    <li><a href="#open">Not proven yet</a></li>
-  </ol>
+  <div>
+    <h2><a href="#brief">Overview</a></h2>
+    <ul>
+      <li><a href="#brief">What it does</a></li>
+      <li><a href="#workflows">The two workflows</a></li>
+      <li><a href="#modes">How the code is split</a></li>
+    </ul>
+  </div>
+  <div>
+    <h2><a href="#part-shared">Both modes</a></h2>
+    <ul>
+      <li><a href="#start">Start, pause, stop</a></li>
+      <li><a href="#listen">Hearing the room</a></li>
+      <li><a href="#trigger">Deciding it is a laugh</a></li>
+      <li><a href="#auto">Learning the room</a></li>
+      <li><a href="#music">Music and other sounds</a></li>
+      <li><a href="#camera">The camera and the burst</a></li>
+      <li><a href="#motion">Standing still, and moved</a></li>
+      <li><a href="#name">Naming the show</a></li>
+      <li><a href="#folder">Where a show lives</a></li>
+    </ul>
+  </div>
+  <div>
+    <h2><a href="#part-crowd">Crowd mode</a></h2>
+    <ul>
+      <li><a href="#flow">The path of a laugh</a></li>
+      <li><a href="#framing">Zooming to the crowd</a></li>
+      <li><a href="#faces">Scoring faces</a></li>
+      <li><a href="#people">Not the same people every time</a></li>
+      <li><a href="#keep">Which photos stay</a></li>
+    </ul>
+  </div>
+  <div>
+    <h2><a href="#part-comedian">Comedian mode</a></h2>
+    <ul>
+      <li><a href="#comedian">Following the stage</a></li>
+      <li><a href="#cues">When a photo is taken</a></li>
+      <li><a href="#cuts">Close and wide</a></li>
+      <li><a href="#who">Who is who</a></li>
+    </ul>
+  </div>
+  <div>
+    <h2><a href="#part-after">After the show</a></h2>
+    <ul>
+      <li><a href="#look">The look</a></li>
+      <li><a href="#out">Sharing, labels, Photos</a></li>
+      <li><a href="#learn">Learning from a show</a></li>
+    </ul>
+  </div>
+  <div>
+    <h2><a href="#part-ref">Reference</a></h2>
+    <ul>
+      <li><a href="#tune">What to tune</a></li>
+      <li><a href="#lab">The Mac lab</a></li>
+      <li><a href="#open">Not proven yet</a></li>
+    </ul>
+  </div>
 </nav>
 
 <h2 id="brief">What it does</h2>
-<p>The phone stands on a tripod beside the stage and faces the audience. It runs on battery with a black screen. It listens. When the room laughs it takes three to six photos, scores the faces in each, and keeps the best two. After the show every kept photo gets a crop and a look and can be sent to a Mac in one share. A copy into an album in Photos is there for the asking.</p>
-<p>The photos feed <a href="https://inyourfacecomedy.ch/">IN YOUR FACE Comedy</a>: moments on the website and Meta ads. The ads that work there show one real person in the room mid-laugh with the crowd behind them. Such photos exist only if somebody shoots at the right second. This app is that somebody.</p>
-<p>Two ideas carry the design:</p>
+<p>A phone on a tripod photographs a comedy show with nobody behind it. It runs on battery with a dark screen, makes no sound and never uses the flash. It decides by itself when to shoot and which photos are worth keeping. After the show the kept photos get a crop and a look and go to a Mac in one share.</p>
+<p>The app has two jobs, and each is a mode chosen on the first screen:</p>
 <ul>
-  <li><b>Sound says when, faces say which.</b> The microphone times the burst. Face analysis only runs on the stills afterwards, to pick the keepers. That keeps the battery alive for a whole show.</li>
-  <li><b>The logic runs on a Mac too.</b> Everything that decides something lives in <a href="https://github.com/harryf/comedy_cam/tree/main/Sources/CamCore"><code>Sources/CamCore</code></a> with no phone hardware in it. Thresholds are set by replaying real show recordings on the Mac, not by guessing at a show.</li>
+  <li><b>Crowd mode.</b> The phone stands by the stage and faces the audience. When the room laughs it takes three to six photos, scores the faces in each, and keeps the best two.</li>
+  <li><b>Comedian mode.</b> The phone stands upright at the back and faces the stage. It follows whoever performs, shoots on laughs, on big gestures and in between, and keeps the best close and wide pictures of every performer.</li>
 </ul>
-<p>It is written in Swift and SwiftUI for iOS 17 and later, with only Apple's own frameworks. There is no paid developer account behind it: it is signed with a free Apple ID and installed by cable (<a href="https://github.com/harryf/comedy_cam/blob/main/scripts/install.sh"><code>scripts/install.sh</code></a>), which lasts seven days at a time.</p>
+<p>The photos feed <a href="https://inyourfacecomedy.ch/">IN YOUR FACE Comedy</a>: moments on the website, Meta ads, and pictures the comedians can post. The ads that work show real people in the room mid-laugh with the crowd behind them. Such photos exist only if somebody shoots at the right second. This app is that somebody.</p>
+<p>Three ideas carry the design:</p>
+<ul>
+  <li><b>A cheap signal says when, careful scoring says which.</b> The microphone times the burst (and in comedian mode a small live picture does too). The heavy analysis only runs on the stills afterwards, to pick the keepers.</li>
+  <li><b>The logic runs on a Mac too.</b> Everything that decides something lives in <a href="https://github.com/harryf/comedy_cam/tree/main/Sources/CamCore"><code>Sources/CamCore</code></a> with no phone hardware in it. Thresholds are set by replaying real show recordings on the Mac, not by guessing at a show.</li>
+  <li><b>Every show is evidence.</b> A show records what the app weighed, what it passed over and what the person thought of the result, so a guess in the code can be replaced by a measured line (see <a href="#learn">Learning from a show</a>).</li>
+</ul>
+<p>It is written in Swift and SwiftUI for iOS 17 and later, with only Apple's own frameworks. There is no paid developer account behind it: it is signed with a free Apple ID and installed by cable (<a href="https://github.com/harryf/comedy_cam/blob/main/scripts/install.sh"><code>scripts/install.sh</code></a>), which lasts seven days at a time. It was called Crowd Camera until December 2026.</p>
 
-<h2 id="modes">Two modes, one show</h2>
-<p>The app was called Crowd Camera until December 2026. It is Comedy Cam now because it gets a second job: <b>crowd mode</b> faces the audience and is everything described on this page; <b>comedian mode</b> faces the stage, from the same phone or a second one, and has <a href="#comedian">its own section</a>. The mode is chosen on the first screen, which also says where the phone goes.</p>
-<p>The code is cut along that line. What every mode needs lives in <code>Shared</code>: the evening itself (start, pause, stop, the count, the black screen), hearing the room, the laugh trigger, the music gate, motion, show names, storage, the look and sharing. What depends on the subject lives in the mode's own folder. The show asks its mode through one small protocol, the <code>Director</code>: how far to zoom in, whether there is anything to photograph, what a photo is worth, which photos of a burst to keep, and which the show can let go. A mode that follows its subject also looks at the live picture and may ask for photos itself. Crowd mode answers with face scores, seats and the group rule; comedian mode with the stage, the body and what the performer wears. A show's index says which mode shot it, and the photos carry "audience" or "comedian" as a keyword.</p>
-<div class="meta"><span><b>Frameworks:</b> none, plain Swift</span><span><b>Code:</b> <a href="https://github.com/harryf/comedy_cam/blob/main/Sources/CamCore/Shared/Mode.swift">CamCore/Shared/Mode.swift</a>, <a href="https://github.com/harryf/comedy_cam/blob/main/App/Shared/Director.swift">App/Shared/Director.swift</a>, <a href="https://github.com/harryf/comedy_cam/blob/main/App/Crowd/CrowdDirector.swift">App/Crowd/CrowdDirector.swift</a>, <a href="https://github.com/harryf/comedy_cam/blob/main/App/Shared/Show.swift">App/Shared/Show.swift</a></span></div>
+<h2 id="workflows">The two workflows</h2>
+<p>An evening runs the same way in both modes. Only the middle differs: what the phone looks at, what sets a photo off, and what makes a photo good.</p>
+<ol class="steps">
+  <li><b>Choose the mode.</b> The first screen offers Crowd and Comedian and says where the phone goes.</li>
+  <li><b>Start, then put the phone in its place.</b> The show begins once the phone has stood still for 3 seconds, or when the count runs out (<a href="#start">Start, pause, stop</a>).</li>
+  <li><b>The phone finds its subject</b> and zooms to it: the crowd's faces, or the person on the stage.</li>
+  <li><b>It listens and shoots.</b> No photos while music plays or while the phone is being moved.</li>
+  <li><b>Pause at the break, Resume after it.</b> The room, the framing and who is who are learned again, in case the phone was moved.</li>
+  <li><b>Stop.</b> The kept photos open: one look for the whole show, a heart on the ones worth posting, delete the rest.</li>
+  <li><b>Share all</b> to the Mac, then delete the show from the phone.</li>
+  <li><b>Pull the learning data</b> and read what the app did (<a href="#learn">Learning from a show</a>).</li>
+</ol>
+<div class="tablewrap"><table class="two">
+  <tr><th></th><th>Crowd mode</th><th>Comedian mode</th></tr>
+  <tr><td>Subject</td><td>The audience</td><td>Whoever stands on the stage</td></tr>
+  <tr><td>Where the phone goes</td><td>On its side by the stage, facing the crowd</td><td>Upright at the back of the room, facing the stage. On its side works too</td></tr>
+  <tr><td>Before Start</td><td>Nothing</td><td>Aim: the camera comes on and a tap marks the stage</td></tr>
+  <tr><td>Finding the subject</td><td>Looks for faces for 12 seconds at Start and after every pause</td><td>Looks at the stage three times a second, all show</td></tr>
+  <tr><td>Zoom</td><td>Fits the crowd once, 1x to 2.5x</td><td>Follows the body, up to the longest lens</td></tr>
+  <tr><td>What takes a photo</td><td>A laugh</td><td>A laugh, an act-out, and every 20 seconds in between</td></tr>
+  <tr><td>What holds photos back</td><td>Music, a moving phone</td><td>Music, a moving phone, an empty stage</td></tr>
+  <tr><td>Shots per trigger</td><td>3 to 6, as long as the laugh lasts</td><td>The same for a laugh, 3 for an act-out, 2 in between</td></tr>
+  <tr><td>What a photo is scored on</td><td>Laughing faces, best with two or more together and the room behind</td><td>Close: the face whole, lively and sharp. Wide: the whole body and how much it does</td></tr>
+  <tr><td>Kept from a burst</td><td>The best 2</td><td>The best close and the best wide</td></tr>
+  <tr><td>Variety</td><td>People told apart by seat; a face the show already has counts for less</td><td>Performers told apart by clothing; keepers at least 12 seconds apart</td></tr>
+  <tr><td>Limit</td><td>150 photos a show</td><td>4 close and 4 wide per performer</td></tr>
+  <tr><td>Longest shutter</td><td>1/60 s</td><td>1/120 s</td></tr>
+  <tr><td>Labels on a photo</td><td>audience, laughing, position</td><td>comedian, the performer's number, close or wide</td></tr>
+  <tr><td>Details</td><td><a href="#part-crowd">Crowd mode</a></td><td><a href="#part-comedian">Comedian mode</a></td></tr>
+</table></div>
+<p>Each show is shot in one mode. Two phones can shoot both at one show; their folders carry different names.</p>
 
-<h2 id="flow">The path of a laugh</h2>
-<div class="flow" role="img" aria-label="Flow: microphone to sound classifier to room reading to laugh trigger, which fires the camera burst; the burst goes to the face scorer, the burst picker and the show folder; after the show the look engine finishes photos for sharing and for Photos. The automatic level feeds the trigger.">
-<svg viewBox="0 0 860 300" xmlns="http://www.w3.org/2000/svg">
-  <defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="currentColor" style="color:var(--soft)"/></marker></defs>
-  <rect class="box" x="10" y="30" width="120" height="56" rx="6"/><text x="70" y="54" text-anchor="middle">Microphone</text><text class="small" x="70" y="72" text-anchor="middle">AVAudioEngine</text>
-  <rect class="box" x="170" y="30" width="140" height="56" rx="6"/><text x="240" y="54" text-anchor="middle">Sound classifier</text><text class="small" x="240" y="72" text-anchor="middle">SoundAnalysis</text>
-  <rect class="box" x="350" y="30" width="120" height="56" rx="6"/><text x="410" y="54" text-anchor="middle">Room reading</text><text class="small" x="410" y="72" text-anchor="middle">4 a second</text>
-  <rect class="box hot" x="510" y="30" width="130" height="56" rx="6"/><text x="575" y="54" text-anchor="middle">Laugh trigger</text><text class="small" x="575" y="72" text-anchor="middle">start and end</text>
-  <rect class="box" x="510" y="120" width="130" height="50" rx="6"/><text x="575" y="142" text-anchor="middle">Automatic level</text><text class="small" x="575" y="158" text-anchor="middle">moves the line</text>
-  <rect class="box hot" x="690" y="30" width="150" height="56" rx="6"/><text x="765" y="54" text-anchor="middle">Burst of 3 to 6</text><text class="small" x="765" y="72" text-anchor="middle">AVFoundation</text>
-  <rect class="box" x="690" y="120" width="150" height="50" rx="6"/><text x="765" y="142" text-anchor="middle">Face scorer</text><text class="small" x="765" y="158" text-anchor="middle">Vision</text>
-  <rect class="box" x="690" y="210" width="150" height="56" rx="6"/><text x="765" y="234" text-anchor="middle">Keep the best 2</text><text class="small" x="765" y="252" text-anchor="middle">show folder, limit 150</text>
-  <rect class="box" x="440" y="210" width="200" height="56" rx="6"/><text x="540" y="234" text-anchor="middle">Crop, look, labels</text><text class="small" x="540" y="252" text-anchor="middle">Core Image, ImageIO</text>
-  <rect class="box" x="210" y="210" width="180" height="56" rx="6"/><text x="300" y="234" text-anchor="middle">Photos album</text><text class="small" x="300" y="252" text-anchor="middle">PhotoKit</text>
-  <rect class="box" x="10" y="210" width="150" height="56" rx="6"/><text x="85" y="234" text-anchor="middle">Share all</text><text class="small" x="85" y="252" text-anchor="middle">share sheet</text>
-  <path class="arrow" d="M130 58 H168"/><path class="arrow" d="M310 58 H348"/><path class="arrow" d="M470 58 H508"/><path class="arrow" d="M640 58 H688"/>
-  <path class="arrow" d="M410 86 V145 H508"/><path class="arrow" d="M575 120 V88"/>
-  <path class="arrow" d="M765 86 V118"/><path class="arrow" d="M765 170 V208"/>
-  <path class="arrow" d="M690 238 H642"/><path class="arrow" d="M440 238 H392"/>
-  <path class="arrow" d="M440 256 C 400 290, 200 290, 162 256"/>
-</svg>
+<h2 id="modes">How the code is split</h2>
+<p>The code is cut along the line between the two modes. What every mode needs lives in <code>Shared</code>: the evening itself (start, pause, stop, the count, the black screen), hearing the room, the laugh trigger, the music gate, motion, show names, storage, the look and sharing. What depends on the subject lives in the mode's own folder. The show asks its mode through one small protocol, the <code>Director</code>: how far to zoom in, whether there is anything to photograph, what a photo is worth, which photos of a burst to keep, and which the show can let go. A mode that follows its subject also looks at the live picture and may ask for photos itself. Crowd mode answers with face scores, seats and the group rule; comedian mode with the stage, the body and what the performer wears. A show's index says which mode shot it, and the photos carry "audience" or "comedian" as a keyword.</p>
+<div class="meta"><span><b>Frameworks:</b> none, plain Swift</span><span><b>Code:</b> <a href="https://github.com/harryf/comedy_cam/blob/main/Sources/CamCore/Shared/Mode.swift">CamCore/Shared/Mode.swift</a>, <a href="https://github.com/harryf/comedy_cam/blob/main/App/Shared/Director.swift">App/Shared/Director.swift</a>, <a href="https://github.com/harryf/comedy_cam/blob/main/App/Crowd/CrowdDirector.swift">App/Crowd/CrowdDirector.swift</a>, <a href="https://github.com/harryf/comedy_cam/blob/main/App/Comedian/ComedianDirector.swift">App/Comedian/ComedianDirector.swift</a>, <a href="https://github.com/harryf/comedy_cam/blob/main/App/Shared/Show.swift">App/Shared/Show.swift</a></span></div>
+<div class="tablewrap"><table>
+  <tr><th>The show asks its director</th><th>Crowd answers with</th><th>Comedian answers with</th></tr>
+  <tr><td>Is there something to photograph? (<code>ready</code>)</td><td>Always yes</td><td>Somebody at the stage mark</td></tr>
+  <tr><td>What do you see? (<code>watch</code>)</td><td>Nothing, it does not watch</td><td>Three looks a second: the body, a cue, the zoom it wants</td></tr>
+  <tr><td>How far to zoom in? (<code>frame</code>)</td><td>12 seconds of face boxes, <code>Framing</code></td><td>The body's height, <code>StageFraming</code></td></tr>
+  <tr><td>Which of this burst? (<code>choose</code>)</td><td><code>FaceScorer</code>, <code>BurstPicker</code>, <code>Seats</code></td><td><code>StageScorer</code>, one close and one wide</td></tr>
+  <tr><td>Which can go? (<code>weed</code>)</td><td><code>Budget</code>: 150 a show</td><td><code>Roster</code>: an allowance per performer</td></tr>
+  <tr><td>How slow may the shutter be? (<code>shutter</code>)</td><td class="num">1/60 s</td><td class="num">1/120 s</td></tr>
+</table></div>
+<p>A third mode would get its own two folders and a director. <code>Show</code> itself has no line that asks which mode it is in.</p>
+
+<div class="part" id="part-shared">
+  <div class="kicker">Part 1</div>
+  <div class="name">Both modes</div>
+  <p>What every show does, whatever the phone looks at: the evening, hearing the room, the camera, motion, names and storage.</p>
 </div>
-<p>The top row runs all show long. The right column runs once per laugh. The bottom row runs after Stop.</p>
+
+<h2 id="start">Start, pause, stop</h2>
+<div class="meta"><span><b>Frameworks:</b> SwiftUI, Core Motion</span><span><b>Code:</b> <a href="https://github.com/harryf/comedy_cam/blob/main/App/Shared/Show.swift">App/Shared/Show.swift</a>, <a href="https://github.com/harryf/comedy_cam/blob/main/Sources/CamCore/Shared/Countdown.swift">CamCore/Shared/Countdown.swift</a>, <a href="https://github.com/harryf/comedy_cam/blob/main/App/Shared/ShowView.swift">App/Shared/ShowView.swift</a></span></div>
+<p>The show screen has three buttons and they do the same in both modes. Everything else is behind the gear.</p>
+<p>A tap on Start first waits for the phone to be put in its place, for when the button cannot be reached there: the show begins once the phone has stood still for 3 seconds (see <a href="#motion">Standing still, and moved</a>), or when the count runs out (10 seconds unless changed under the gear, 0 to 60). Camera, microphone and the show's folder wait until then, and Stop during the count calls the start off. Resume after a pause counts down the same way, and the app then treats the phone as moved: the automatic level starts a new two minute learning from the line it had (<code>AutoLevel(start:)</code>), the music gate starts fresh, and seats get new numbers.</p>
+<p>After the wait the mode finds its subject (<a href="#framing">the crowd</a> or <a href="#comedian">the performer</a>), and then the show runs. The screen dims to 2% and goes black after 30 seconds; a tap wakes it. A status line says what the app is doing: "Listening", "Music, waiting", "Moved, waiting", and in comedian mode "Stage empty" or which comedian it sees.</p>
+<p>Stop answers at once: nothing on the screen's thread waits for the camera or the microphone. On the phone a self-test measures it at about 10 ms. A second Start inside the same calendar event carries on in the same show (see <a href="#name">Naming the show</a>).</p>
+<h3>What to adjust</h3>
+<ul>
+  <li>The count (10 s) is a setting under the gear, 0 to 60. <code>Countdown.settle</code> (3 s) is how long the phone must stand still.</li>
+</ul>
 
 <h2 id="listen">Hearing the room</h2>
 <div class="meta"><span><b>Frameworks:</b> AVFAudio (<code>AVAudioEngine</code>, <code>AVAudioSession</code>), SoundAnalysis</span><span><b>Code:</b> <a href="https://github.com/harryf/comedy_cam/blob/main/App/Shared/Listener.swift">App/Shared/Listener.swift</a>, <a href="https://github.com/harryf/comedy_cam/blob/main/Sources/CamCore/Crowd/LaughScore.swift">CamCore/Crowd/LaughScore.swift</a></span></div>
@@ -226,39 +314,27 @@
   <tr><th>Setting</th><th>Value</th><th>Why</th></tr>
   <tr><td>Photo size</td><td>about 12 megapixels, HEVC</td><td>Enough for a 1080 px ad card after a hard crop, quick enough for three shots a second.</td></tr>
   <tr><td>Quality</td><td><code>.balanced</code>, zero shutter lag and responsive capture where the phone has them</td><td>The slower <code>.quality</code> setting takes about a second a shot.</td></tr>
-  <tr><td>Longest shutter</td><td>1/60 s (<code>activeMaxExposureDuration</code>)</td><td>Laughing people move. Sharp and grainy beats smooth and blurred.</td></tr>
+  <tr><td>Longest shutter</td><td>1/60 s in crowd mode, 1/120 s in comedian mode (<code>activeMaxExposureDuration</code>)</td><td>Laughing people move, and a comedian in an act-out moves faster. Sharp and grainy beats smooth and blurred.</td></tr>
   <tr><td>Sensor frame rate</td><td>15 a second</td><td>Halves the camera's power draw while it waits.</td></tr>
-  <tr><td>Focus and exposure</td><td>continuous, following faces</td><td>The system's own face-driven focus and exposure are left on.</td></tr>
+  <tr><td>Focus and exposure</td><td>continuous, following faces</td><td>The system's own face-driven focus and exposure are left on. Comedian mode also points both at the performer's head about once a second.</td></tr>
   <tr><td>Flash</td><td>off, always</td><td>Nothing may light up during a show.</td></tr>
 </table></div>
-<p>When the trigger reports a laugh, <code>Show.shootBurst</code> takes a photo every 280 ms for as long as the laugh lasts: at least 3, at most 6, and at most 3 when the phone reports that it is hot. Photo orientation comes from <code>AVCaptureDevice.RotationCoordinator</code>, so the phone can stand upright or on its side.</p>
+<p>When the trigger reports a laugh, <code>Show.shootBurst</code> takes a photo every 280 ms for as long as the laugh lasts: at least 3, at most 6, and at most 3 when the phone reports that it is hot. A mode can also ask for a burst of a fixed size; comedian mode does for act-outs and for the photos in between. Photo orientation comes from <code>AVCaptureDevice.RotationCoordinator</code>, so the phone can stand upright or on its side.</p>
 <p>To save the battery the preview layer is switched off and the screen dimmed to 2% once the show runs. The ring switch must be on silent or the shutter clicks.</p>
 <h3>What to adjust</h3>
 <ul>
-  <li>The 1/60 s cap, if a very dark room gives photos that are too noisy to use. 1/30 s is the next step.</li>
+  <li>The shutter cap (<code>shutter</code> in each director), if a very dark room gives photos that are too noisy to use. For the crowd 1/30 s is the next step.</li>
   <li><code>fewest</code>, <code>most</code> and <code>gap</code> in <code>Show</code>, if bursts miss the peak or the phone runs hot.</li>
-</ul>
-
-<h2 id="framing">Zooming to the crowd</h2>
-<div class="meta"><span><b>Frameworks:</b> AVFoundation (<code>AVCaptureVideoDataOutput</code>), Vision (<code>VNDetectFaceRectanglesRequest</code>)</span><span><b>Code:</b> <a href="https://github.com/harryf/comedy_cam/blob/main/Sources/CamCore/Crowd/Framing.swift">CamCore/Crowd/Framing.swift</a>, <a href="https://github.com/harryf/comedy_cam/blob/main/App/Shared/Camera.swift">App/Shared/Camera.swift</a> (<code>watchFaces</code>)</span></div>
-<p>A tap on Start first waits for the phone to be put in its place, for when the button cannot be reached there: the show begins once the phone has stood still for 3 seconds (see <a href="#motion">Standing still, and moved</a>), or when the count runs out (10 seconds unless changed under the gear, 0 to 60). Camera, microphone and the show's folder wait until then, and Stop during the count calls the start off. Resume after a pause counts down the same way, and the app then treats the phone as moved: the automatic level starts a new two minute learning from the line it had (<code>AutoLevel(start:)</code>), the music gate starts fresh, and seats get new numbers. Then, at Start and after every pause, the app watches the picture for 12 seconds at 1x. About once a second a video frame goes to Vision's face detector and every face box is collected. <code>Framing.zoom</code> then asks: how far from the centre does the furthest face reach? Zoom is about the centre of the frame, so that one number decides it.</p>
-<pre><code>zoom = 0.5 / (furthest reach from centre + 0.12 margin), held between 1 and 2.5</code></pre>
-<p>With fewer than two faces it stays at 1x. After the 12 seconds the video output is switched off again, so this costs almost no battery.</p>
-<h3>What to adjust</h3>
-<ul>
-  <li><code>most</code> (2.5). Past 2x the phone is cropping the sensor and low light quality drops.</li>
-  <li><code>margin</code> (0.12), if heads get cut at the edges.</li>
-  <li>It never zooms out to 0.5x by itself, because the ultra wide lens is poor in the dark. That is a manual choice in the settings.</li>
 </ul>
 
 <h2 id="motion">Standing still, and moved</h2>
 <div class="meta"><span><b>Frameworks:</b> Core Motion</span><span><b>Code:</b> <a href="https://github.com/harryf/comedy_cam/blob/main/Sources/CamCore/Shared/Steady.swift">CamCore/Shared/Steady.swift</a> (<code>Steady</code>, <code>Level</code>, <code>Position</code>), <a href="https://github.com/harryf/comedy_cam/blob/main/App/Shared/Mover.swift">App/Shared/Mover.swift</a>, <a href="https://github.com/harryf/comedy_cam/blob/main/App/Shared/Show.swift">App/Shared/Show.swift</a> (<code>felt</code>)</span></div>
-<p>Much of the app assumes the phone does not move: seats are positions in the picture, and the zoom was fitted to where the crowd was. <code>Mover</code> reads Core Motion's fused device motion (gyroscope and accelerometer) 20 times a second, in the frame <code>xArbitraryZVertical</code>, which needs no magnet. Each reading gives a turning speed, a push with gravity taken out, the direction of gravity, and which way the phone faces. The compass is not used: next to speakers and metal stands it would be wrong, and the gyroscope already says how far the phone turned. No permission is asked for.</p>
+<p>Much of the app assumes the phone does not move: seats are positions in the picture, the zoom was fitted to where the crowd was, and the stage mark is a place in the picture. <code>Mover</code> reads Core Motion's fused device motion (gyroscope and accelerometer) 20 times a second, in the frame <code>xArbitraryZVertical</code>, which needs no magnet. Each reading gives a turning speed, a push with gravity taken out, the direction of gravity, and which way the phone faces. The compass is not used: next to speakers and metal stands it would be wrong, and the gyroscope already says how far the phone turned. No permission is asked for.</p>
 <p><code>Steady</code> turns the readings into three things.</p>
 <ul>
   <li><b>Put down.</b> A reading is quiet under 0.06 rad/s of turning and 0.04 g of push. After Start or Resume the show begins once every reading has been quiet for 3 seconds, counted from the tap.</li>
   <li><b>Moved.</b> A reading is rough over 0.25 rad/s or 0.12 g. At the 1/60 s shutter, 0.25 rad/s smears a photo by about a dozen pixels. From the first rough reading no laugh starts a burst and a running burst ends. The phone stands again after 2 seconds without a rough reading. What lies between quiet and rough (bass, a foot on the stage) changes nothing.</li>
-  <li><b>A new place.</b> When the phone stands again, its facing is compared with the facing just before the first rough reading. A turn of 3 degrees or more, or more than 5 seconds of movement that included a swing of 0.5 rad/s, is a new place: seats get new numbers, the crowd is found and zoomed to again, and the photos count as the next <b>position</b>. A knock that leaves the phone where it was only held the photos back for two seconds. Comparing across one movement, not against the start of the show, keeps the gyroscope's slow drift out of it.</li>
+  <li><b>A new place.</b> When the phone stands again, its facing is compared with the facing just before the first rough reading. A turn of 3 degrees or more, or more than 5 seconds of movement that included a swing of 0.5 rad/s, is a new place: what the mode learned about the picture is dropped (in crowd mode seats get new numbers and the crowd is found and zoomed to again; in comedian mode the stage mark is forgotten and has to be tapped again), and the photos count as the next <b>position</b>. A knock that leaves the phone where it was only held the photos back for two seconds. Comparing across one movement, not against the start of the show, keeps the gyroscope's slow drift out of it.</li>
 </ul>
 <p>Each kept photo stores its position (1, 2, 3 in one show) and it is written into the file as the keyword "position 2", so two angles of one show can be told apart on the Mac. A position without photos is not counted. Movement during a pause is noticed the same way and gives the photos after Resume a new position.</p>
 <h3>Level</h3>
@@ -273,36 +349,78 @@
   <li>If straightened photos come out more crooked, the sign in <code>Level.tilt</code> is wrong for the phone: flip it there.</li>
 </ul>
 
-<h2 id="comedian">Comedian mode: following the stage</h2>
-<div class="meta"><span><b>Frameworks:</b> Vision (people, body pose, faces), AVFoundation (live frames, focus and exposure point), Core Image</span><span><b>Code:</b> <a href="https://github.com/harryf/comedy_cam/blob/main/Sources/CamCore/Comedian/Stage.swift">CamCore/Comedian/Stage.swift</a>, <a href="https://github.com/harryf/comedy_cam/blob/main/Sources/CamCore/Comedian/Pose.swift">CamCore/Comedian/Pose.swift</a>, <a href="https://github.com/harryf/comedy_cam/blob/main/Sources/CamCore/Comedian/StageShot.swift">CamCore/Comedian/StageShot.swift</a>, <a href="https://github.com/harryf/comedy_cam/blob/main/Sources/CamCore/Comedian/Acts.swift">CamCore/Comedian/Acts.swift</a>, <a href="https://github.com/harryf/comedy_cam/blob/main/Sources/CamCore/Comedian/Roster.swift">CamCore/Comedian/Roster.swift</a>, <a href="https://github.com/harryf/comedy_cam/blob/main/App/Comedian/ComedianDirector.swift">App/Comedian/ComedianDirector.swift</a></span></div>
-<p>The phone stands upright at the back of the room and faces the stage. Upright, because a standing person is tall: the same lens puts about a third more height on them, and the pictures comedians post are upright. A phone on its side works too. The goal is six pictures of every performer that they would post: three close (chest and face) and three wide (the whole body with the stage around it).</p>
-<h3>Finding the performer</h3>
-<p>Before the show, <b>Aim</b> turns the camera on and a tap marks the stage: the banner, the mic stand or the back wall. Three times a second <code>StageEye</code> runs Vision's <code>VNDetectHumanRectanglesRequest</code>, <code>VNDetectHumanBodyPoseRequest</code> and <code>VNDetectFaceRectanglesRequest</code> on a frame of the live picture. <code>Stage.pick</code> then chooses the performer: with a mark, the person nearest it (a quarter of the picture to the side at most, so the front row and people walking past are out); without one, the person highest in the picture, because a stage is seen over the heads of the crowd. Either way a person whose face is seen goes first: the performer faces the camera, the crowd has its back to it. A yellow frame on the screen shows who is followed.</p>
-<p>The mark is stored with the zoom it was made at and moves out from the middle as the zoom grows. Focus and exposure are pointed at the performer's head about once a second, so a bright face on a dark stage sets the exposure. With nobody at the mark for a second and a half the status says "Stage empty" and no laugh takes a photo. Music holds photos back as in crowd mode.</p>
-<h3>Zoom</h3>
-<p>From seven metres the 1x lens shows a person at under a fifth of the picture's height, far too small. <code>StageFraming</code> asks for the zoom at which the body fills 62% of the height (room for raised arms), up to the longest lens (5x on a 15 Pro Max), and asks again whenever the body is a quarter off that. Close and wide pictures are both cut from the same photo, so there is no lens change mid set.</p>
-<h3>When a photo is taken</h3>
-<ul>
-  <li><b>A laugh</b>, as in crowd mode: the burst lasts as long as the laugh.</li>
-  <li><b>An act-out.</b> <code>Pose.energy</code> measures how far the body is from standing at the microphone, with the torso as the ruler (the shoulders' width when the hips are hidden behind the crowd): an arm flung out to the side or up over the head, a lean, a crouch, a wide stride. A hand at the mouth counts for nothing, since that is the microphone. <code>GestureCue</code> fires once when the energy passes 0.55 and again only after it has fallen under 0.35 and four seconds have gone by. Three photos.</li>
-  <li><b>In between</b>, every 20 seconds while somebody is on stage: two photos. This is what fills the set when a room is quiet.</li>
-</ul>
-<p>There is no look back yet: a laugh comes after the punchline, and the face that caused it may be gone by the time the burst starts.</p>
-<h3>What a photo is worth</h3>
-<p><code>StageScorer</code> measures the kept-size photo: the body box, the face (landmarks, Apple's capture quality, how far the head is turned), the mouth and the pose. The <b>close score</b> is the face seen whole and facing the lens, times a lively mouth, times sharpness: a close cut under about 450 pixels high is mush and one over 1,100 is fine. The <b>wide score</b> is the whole body inside the photo, the face seen, and above all the pose's energy. From each burst the best close and the best wide photo are kept, the cut this performer has fewer of first. Both cuts are 4 to 5 upright: close is 3.6 face heights with air over the head, wide is the body plus a quarter.</p>
-<h3>Who is who</h3>
-<p>The lineup is not known to the app yet (the Stage Timer link comes later), so performers are numbered in the order of their first kept photo (<code>Billing</code>): <code>comedian-01</code>, <code>comedian-02</code>. Whoever sets up the phone or walks across the stage gets no number. Clothing is not read for a second and a half after the zoom moves. <code>Wear</code> reads the colours of the chest (eight colours round the wheel and four greys) and <code>Acts</code> weighs two seconds of looks: under half overlap with the current person it is somebody else, and over 0.7 overlap with somebody seen before it is that person again, so the host keeps one number all night. This is clothing, not faces, it says nothing about who somebody is, and it is not kept after the show. Two performers in the same black shirt will share a number.</p>
-<p>Photos are named by who, when and which cut: <code>comedian-02_211432-123_close</code>, and shared with the date in front. <code>Roster</code> keeps of each performer the best four close and four wide (a setting), and of two photos less than 12 seconds apart only the better one, so the keepers are different moments.</p>
-<h3>Checked against</h3>
-<p>Tests with made-up boxes, joints, shirts and photos. The lab command <code>camlab stage</code> on 14 frames of a real set filmed on a phone from the audience: without a mark it first chose a head in the front row; with the face rule it found a person with a face in 10 of 14. Four of the results were read by eye: three were the comedian, and one of the faceless four was the front row again (the comedian had turned away). On the phone the self-test showed three looks a second and no stalled screen. Not checked: everything on a real stage, including whether the frame on the screen sits on the person.</p>
+<h2 id="name">Naming the show</h2>
+<div class="meta"><span><b>Frameworks:</b> EventKit, Foundation</span><span><b>Code:</b> <a href="https://github.com/harryf/comedy_cam/blob/main/Sources/CamCore/Shared/ShowName.swift">CamCore/Shared/ShowName.swift</a>, <a href="https://github.com/harryf/comedy_cam/blob/main/App/Shared/Diary.swift">App/Shared/Diary.swift</a>, <a href="https://github.com/harryf/comedy_cam/blob/main/App/Shared/ShowStore.swift">App/Shared/ShowStore.swift</a> (<code>begin</code>)</span></div>
+<p>A show's folder can take its name from a calendar. Settings lists the phone's calendars (<code>EKEventStore.calendars(for: .event)</code>, full access asked once) and stores the chosen one's identifier, with its title as a fallback because identifiers can change after a sync. Nothing is tied to one calendar, and the app only reads.</p>
+<p>At Start, <code>Diary</code> fetches the chosen calendar's events of the day before and after, drops all-day and cancelled ones, and hands them to <code>ShowName.match</code>:</p>
+<ol>
+  <li>An event that is running now wins.</li>
+  <li>Otherwise the next event that starts within 1 hour.</li>
+  <li>Otherwise the last event that ended within 2 hours.</li>
+</ol>
+<p>That order is what keeps the slack of one show from reaching into a neighbouring one: between an early and a late show the phone is being set up for the late one.</p>
+<p><code>ShowName.clean</code> takes the event title, removes anything in square brackets with the brackets, removes emojis (Unicode emoji properties, with digits, # and * left alone), and trims separators left at the ends. <code>ShowName.folder</code> puts the event's start in front and drops characters a file system dislikes: <code>2026-12-17_2000 Comedy Brew</code>. With no match, or a title that cleans to nothing, the folder is the plain date and time of Start.</p>
+<p><b>Carrying on.</b> The folder name depends only on the event, so a second Start inside the same event's range finds the folder of the first and goes on in it. Photos, laugh numbers and the photo limit count on. In crowd mode seat numbers start above the ones the earlier photos use: the phone may have been moved in between, so old seats are not trusted, and they must not be mixed up with new ones. Comedian numbers count on in the same way.</p>
 <h3>What to adjust</h3>
 <ul>
-  <li><code>Stage.side</code> (0.25) and <code>Stage.above</code> (0.3): how far from the mark a performer may be.</li>
-  <li><code>StageFraming.fill</code> (0.62): lower if raised arms are cut off, higher if close cuts are soft.</li>
-  <li><code>GestureCue.on</code> (0.55) and the ramps in <code>Pose</code>: from the <code>energy</code> lists in the log's burst lines.</li>
-  <li><code>Acts.same</code> (0.7) and <code>other</code> (0.5): from the <code>like</code> value in the log if one performer gets two numbers or two share one.</li>
-  <li><code>floor</code> (0.08) in <code>ComedianDirector</code>, low on purpose: it only stops pictures without a face, the allowance does the choosing, and the 450 to 1,100 pixel ramp in <code>StageShot</code>.</li>
-  <li>The shutter cap, 1/120 s in this mode: slower if stage light proves too weak for the long lens.</li>
+  <li><code>ShowName.before</code> and <code>after</code>, the slack of 1 and 2 hours.</li>
+</ul>
+
+<h2 id="folder">Where a show lives</h2>
+<div class="meta"><span><b>Frameworks:</b> Foundation</span><span><b>Code:</b> <a href="https://github.com/harryf/comedy_cam/blob/main/App/Shared/ShowStore.swift">App/Shared/ShowStore.swift</a>, <a href="https://github.com/harryf/comedy_cam/blob/main/Sources/CamCore/Shared/ShowRecord.swift">CamCore/Shared/ShowRecord.swift</a></span></div>
+<p>During a show the photos live in the app's own folder, not in the Photos library. iOS asks the user to confirm every delete from Photos, so weeding there mid-show cannot work. Each show is a folder in the app's Documents, visible in the Files app (On My iPhone, IYF Cam). A comedian show's folder ends in <code>_comedian</code>, so two phones or two modes at one show never share a folder:</p>
+<pre><code>2026-12-17_2000 Comedy Brew/
+  show.json     the index: every photo's score, faces, look; venue; show name; when it was shared
+  photos/       the originals, HEIC
+  log.jsonl     one line per event: settings, laughs, bursts, what was passed over, pauses, moves, battery
+  room-1.m4a    the room sound, one file per stretch between pauses
+  sound-1.csv   learning data: every reading of the room
+  looks-1.jsonl learning data, comedian mode: every look at the stage
+  frames/       learning data: small copies of every shot, and the room every 5 seconds</code></pre>
+<p>The log is the tuning tool. A burst line holds the scores of every shot, what was found on each, which were kept, ISO, shutter time, zoom and battery level. The learning data is described in <a href="#learn">Learning from a show</a>.</p>
+<p>A kept photo is written to the folder at once and the index is saved after every photo. After a crash or a dead battery the show is still there with everything it had kept; only a burst still being judged can be lost.</p>
+<p>A show stopped with no photos is deleted on the spot, unless it ran five minutes or more with learning data on: a long show without one photo is the one most worth reading. A folder with photos is only ever deleted by the user, after a confirmation that says whether the photos were shared or copied to Photos.</p>
+
+<div class="part" id="part-crowd">
+  <div class="kicker">Part 2</div>
+  <div class="name">Crowd mode</div>
+  <p>The phone faces the audience. A laugh takes the photos, laughing faces choose them.</p>
+</div>
+
+<h2 id="flow">The path of a laugh</h2>
+<div class="flow" role="img" aria-label="Flow: microphone to sound classifier to room reading to laugh trigger, which fires the camera burst; the burst goes to the face scorer, the burst picker and the show folder; after the show the look engine finishes photos for sharing and for Photos. The automatic level feeds the trigger.">
+<svg viewBox="0 0 860 300" xmlns="http://www.w3.org/2000/svg">
+  <defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="currentColor" style="color:var(--soft)"/></marker></defs>
+  <rect class="box" x="10" y="30" width="120" height="56" rx="6"/><text x="70" y="54" text-anchor="middle">Microphone</text><text class="small" x="70" y="72" text-anchor="middle">AVAudioEngine</text>
+  <rect class="box" x="170" y="30" width="140" height="56" rx="6"/><text x="240" y="54" text-anchor="middle">Sound classifier</text><text class="small" x="240" y="72" text-anchor="middle">SoundAnalysis</text>
+  <rect class="box" x="350" y="30" width="120" height="56" rx="6"/><text x="410" y="54" text-anchor="middle">Room reading</text><text class="small" x="410" y="72" text-anchor="middle">4 a second</text>
+  <rect class="box hot" x="510" y="30" width="130" height="56" rx="6"/><text x="575" y="54" text-anchor="middle">Laugh trigger</text><text class="small" x="575" y="72" text-anchor="middle">start and end</text>
+  <rect class="box" x="510" y="120" width="130" height="50" rx="6"/><text x="575" y="142" text-anchor="middle">Automatic level</text><text class="small" x="575" y="158" text-anchor="middle">moves the line</text>
+  <rect class="box hot" x="690" y="30" width="150" height="56" rx="6"/><text x="765" y="54" text-anchor="middle">Burst of 3 to 6</text><text class="small" x="765" y="72" text-anchor="middle">AVFoundation</text>
+  <rect class="box" x="690" y="120" width="150" height="50" rx="6"/><text x="765" y="142" text-anchor="middle">Face scorer</text><text class="small" x="765" y="158" text-anchor="middle">Vision</text>
+  <rect class="box" x="690" y="210" width="150" height="56" rx="6"/><text x="765" y="234" text-anchor="middle">Keep the best 2</text><text class="small" x="765" y="252" text-anchor="middle">show folder, limit 150</text>
+  <rect class="box" x="440" y="210" width="200" height="56" rx="6"/><text x="540" y="234" text-anchor="middle">Crop, look, labels</text><text class="small" x="540" y="252" text-anchor="middle">Core Image, ImageIO</text>
+  <rect class="box" x="210" y="210" width="180" height="56" rx="6"/><text x="300" y="234" text-anchor="middle">Photos album</text><text class="small" x="300" y="252" text-anchor="middle">PhotoKit</text>
+  <rect class="box" x="10" y="210" width="150" height="56" rx="6"/><text x="85" y="234" text-anchor="middle">Share all</text><text class="small" x="85" y="252" text-anchor="middle">share sheet</text>
+  <path class="arrow" d="M130 58 H168"/><path class="arrow" d="M310 58 H348"/><path class="arrow" d="M470 58 H508"/><path class="arrow" d="M640 58 H688"/>
+  <path class="arrow" d="M410 86 V145 H508"/><path class="arrow" d="M575 120 V88"/>
+  <path class="arrow" d="M765 86 V118"/><path class="arrow" d="M765 170 V208"/>
+  <path class="arrow" d="M690 238 H642"/><path class="arrow" d="M440 238 H392"/>
+  <path class="arrow" d="M440 256 C 400 290, 200 290, 162 256"/>
+</svg>
+</div>
+<p>The top row runs all show long. The right column runs once per laugh. The bottom row runs after Stop. The top row is shared with comedian mode and is described under <a href="#part-shared">Both modes</a>; the sections here are what only the crowd needs.</p>
+
+<h2 id="framing">Zooming to the crowd</h2>
+<div class="meta"><span><b>Frameworks:</b> AVFoundation (<code>AVCaptureVideoDataOutput</code>), Vision (<code>VNDetectFaceRectanglesRequest</code>)</span><span><b>Code:</b> <a href="https://github.com/harryf/comedy_cam/blob/main/Sources/CamCore/Crowd/Framing.swift">CamCore/Crowd/Framing.swift</a>, <a href="https://github.com/harryf/comedy_cam/blob/main/App/Shared/Camera.swift">App/Shared/Camera.swift</a> (<code>watchFaces</code>)</span></div>
+<p>At Start and after every pause, crowd mode watches the picture for 12 seconds at 1x. About once a second a video frame goes to Vision's face detector and every face box is collected. <code>Framing.zoom</code> then asks: how far from the centre does the furthest face reach? Zoom is about the centre of the frame, so that one number decides it.</p>
+<pre><code>zoom = 0.5 / (furthest reach from centre + 0.12 margin), held between 1 and 2.5</code></pre>
+<p>With fewer than two faces it stays at 1x. After the 12 seconds the video output is switched off again when learning data is off. With it on, a frame every 5 seconds is kept as a picture of the room (see <a href="#learn">Learning from a show</a>), and the battery cost of that is not measured.</p>
+<h3>What to adjust</h3>
+<ul>
+  <li><code>most</code> (2.5). Past 2x the phone is cropping the sensor and low light quality drops.</li>
+  <li><code>margin</code> (0.12), if heads get cut at the edges.</li>
+  <li>It never zooms out to 0.5x by itself, because the ultra wide lens is poor in the dark. That is a manual choice in the settings.</li>
 </ul>
 
 <h2 id="faces">Scoring faces</h2>
@@ -331,7 +449,7 @@ photo score = (worth₁ + 0.8·worth₂ + 0.6·worth₃ + 0.4·worth₄)
 <div class="note">The score is good at ranking the frames of one laugh against each other, which is all it is used for. It is not a judge of whether a photo makes a good ad. A person still picks those.</div>
 <h3>What to adjust</h3>
 <ul>
-  <li>The two ramps, once real show photos exist. The burst log holds every score, so a bad pick can be traced.</li>
+  <li>The two ramps, once real show photos exist. The burst log holds every score and the show keeps a small copy of every shot, so a bad pick can be traced and a changed ramp tried on the same frames.</li>
   <li>Hands over mouths and heads thrown back score low, because the lips are hidden. Those are often the best laughs. A richer face model (MediaPipe blendshapes, or a small Core ML classifier trained on kept and rejected photos) is the next step if this matters.</li>
 </ul>
 
@@ -354,43 +472,109 @@ photo score = (worth₁ + 0.8·worth₂ + 0.6·worth₃ + 0.4·worth₄)
 </ul>
 
 <h2 id="keep">Which photos stay</h2>
-<div class="meta"><span><b>Frameworks:</b> Foundation</span><span><b>Code:</b> <a href="https://github.com/harryf/comedy_cam/blob/main/Sources/CamCore/Crowd/BurstPicker.swift">CamCore/Crowd/BurstPicker.swift</a>, <a href="https://github.com/harryf/comedy_cam/blob/main/Sources/CamCore/Shared/ShowRecord.swift">CamCore/Shared/ShowRecord.swift</a> (<code>Budget</code>), <a href="https://github.com/harryf/comedy_cam/blob/main/App/Shared/ShowStore.swift">App/Shared/ShowStore.swift</a></span></div>
+<div class="meta"><span><b>Frameworks:</b> Foundation</span><span><b>Code:</b> <a href="https://github.com/harryf/comedy_cam/blob/main/Sources/CamCore/Crowd/BurstPicker.swift">CamCore/Crowd/BurstPicker.swift</a>, <a href="https://github.com/harryf/comedy_cam/blob/main/Sources/CamCore/Shared/ShowRecord.swift">CamCore/Shared/ShowRecord.swift</a> (<code>Budget</code>), <a href="https://github.com/harryf/comedy_cam/blob/main/App/Crowd/CrowdDirector.swift">App/Crowd/CrowdDirector.swift</a></span></div>
 <p>Two filters, both simple:</p>
 <ul>
   <li><code>BurstPicker</code> keeps the best 2 photos of a burst, and none that score under 0.12. A laugh with nobody visibly laughing leaves nothing. Scores here are the ones faded for people the show already has (previous section).</li>
   <li><code>Budget</code> holds a show to 150 photos. When a new photo takes the show over the limit, the photo worth least to the set is deleted. A person's best photo counts in full, their second best is divided by 1.35, the third by 1.7, and so on, so the fifth photo of one table goes before the only photo of another. Photos taken by hand are never dropped.</li>
 </ul>
-<p>During a show the photos live in the app's own folder, not in the Photos library. iOS asks the user to confirm every delete from Photos, so weeding there mid-show cannot work. Each show is a folder in the app's Documents, visible in the Files app:</p>
-<pre><code>2026-12-11_2000/
-  show.json     the index: every photo's score, faces, look; venue; show name; when it was shared
-  photos/       the originals, HEIC
-  log.jsonl     one line per laugh, burst, pause and battery reading
-  room-1.m4a    the room sound, one file per stretch between pauses</code></pre>
-<p>The log is the tuning tool. A burst line holds the scores of every shot, the faces found, which were kept, ISO, shutter time, zoom and battery level.</p>
-<p>A show that is stopped with no photos in its folder is deleted on the spot, log and sound included. A folder with photos is only ever deleted by the user, after a confirmation that says whether the photos were shared or copied to Photos.</p>
+<p>Where the photos live during a show, and when a show is deleted, is in <a href="#folder">Where a show lives</a>. Comedian mode has its own two filters, see <a href="#cuts">Close and wide</a>.</p>
 
-<h2 id="name">Naming the show</h2>
-<div class="meta"><span><b>Frameworks:</b> EventKit, Foundation</span><span><b>Code:</b> <a href="https://github.com/harryf/comedy_cam/blob/main/Sources/CamCore/Shared/ShowName.swift">CamCore/Shared/ShowName.swift</a>, <a href="https://github.com/harryf/comedy_cam/blob/main/App/Shared/Diary.swift">App/Shared/Diary.swift</a>, <a href="https://github.com/harryf/comedy_cam/blob/main/App/Shared/ShowStore.swift">App/Shared/ShowStore.swift</a> (<code>begin</code>)</span></div>
-<p>A show's folder can take its name from a calendar. Settings lists the phone's calendars (<code>EKEventStore.calendars(for: .event)</code>, full access asked once) and stores the chosen one's identifier, with its title as a fallback because identifiers can change after a sync. Nothing is tied to one calendar, and the app only reads.</p>
-<p>At Start, <code>Diary</code> fetches the chosen calendar's events of the day before and after, drops all-day and cancelled ones, and hands them to <code>ShowName.match</code>:</p>
-<ol>
-  <li>An event that is running now wins.</li>
-  <li>Otherwise the next event that starts within 1 hour.</li>
-  <li>Otherwise the last event that ended within 2 hours.</li>
-</ol>
-<p>That order is what keeps the slack of one show from reaching into a neighbouring one: between an early and a late show the phone is being set up for the late one.</p>
-<p><code>ShowName.clean</code> takes the event title, removes anything in square brackets with the brackets, removes emojis (Unicode emoji properties, with digits, # and * left alone), and trims separators left at the ends. <code>ShowName.folder</code> puts the event's start in front and drops characters a file system dislikes: <code>2026-12-17_2000 Comedy Brew</code>. With no match, or a title that cleans to nothing, the folder is the plain date and time of Start.</p>
-<p><b>Carrying on.</b> The folder name depends only on the event, so a second Start inside the same event's range finds the folder of the first and goes on in it. Photos, laugh numbers and the photo limit count on. Seat numbers start above the ones the earlier photos use: the phone may have been moved in between, so old seats are not trusted, and they must not be mixed up with new ones.</p>
+<div class="part" id="part-comedian">
+  <div class="kicker">Part 3</div>
+  <div class="name">Comedian mode</div>
+  <p>The phone faces the stage. It follows the performer and keeps close and wide pictures of each one. First version, untried on a real stage.</p>
+</div>
+
+<h2 id="comedian">Following the stage</h2>
+<div class="meta"><span><b>Frameworks:</b> Vision (people, body pose, faces), AVFoundation (live frames, focus and exposure point)</span><span><b>Code:</b> <a href="https://github.com/harryf/comedy_cam/blob/main/Sources/CamCore/Comedian/Stage.swift">CamCore/Comedian/Stage.swift</a> (<code>Stage</code>, <code>StageFraming</code>, <code>Turn</code>), <a href="https://github.com/harryf/comedy_cam/blob/main/App/Comedian/ComedianDirector.swift">App/Comedian/ComedianDirector.swift</a> (<code>StageEye</code>)</span></div>
+<p>The phone stands upright at the back of the room and faces the stage. Upright, because a standing person is tall: the same lens puts about a third more height on them, and the pictures comedians post are upright. A phone on its side works too. The goal is six pictures of every performer that they would post: three close (chest and face) and three wide (the whole body with the stage around it).</p>
+<div class="flow" role="img" aria-label="Flow: the live picture goes three times a second to Vision, which finds who is on stage; that sets the zoom and gives cues. A cue comes from a laugh heard by the microphone, an act-out, or every 20 seconds, and fires a burst. The burst goes to the stage scorer, which keeps the best close and the best wide photo. Clothing gives each performer a number, which names the photo. After the show the look, sharing and learning are the same as in crowd mode.">
+<svg viewBox="0 0 860 300" xmlns="http://www.w3.org/2000/svg">
+  <rect class="box" x="10" y="30" width="120" height="56" rx="6"/><text x="70" y="54" text-anchor="middle">Live picture</text><text class="small" x="70" y="72" text-anchor="middle">3 looks a second</text>
+  <rect class="box" x="170" y="30" width="140" height="56" rx="6"/><text x="240" y="54" text-anchor="middle">Who is on stage</text><text class="small" x="240" y="72" text-anchor="middle">Vision</text>
+  <rect class="box" x="350" y="30" width="120" height="56" rx="6"/><text x="410" y="54" text-anchor="middle">Follow and zoom</text><text class="small" x="410" y="72" text-anchor="middle">focus on the head</text>
+  <rect class="box hot" x="510" y="30" width="130" height="56" rx="6"/><text x="575" y="54" text-anchor="middle">Cue</text><text class="small" x="575" y="72" text-anchor="middle">laugh, act-out, 20 s</text>
+  <rect class="box" x="510" y="120" width="130" height="50" rx="6"/><text x="575" y="142" text-anchor="middle">Laugh trigger</text><text class="small" x="575" y="158" text-anchor="middle">microphone, shared</text>
+  <rect class="box" x="170" y="120" width="140" height="50" rx="6"/><text x="240" y="142" text-anchor="middle">Clothing</text><text class="small" x="240" y="158" text-anchor="middle">tells acts apart</text>
+  <rect class="box hot" x="690" y="30" width="150" height="56" rx="6"/><text x="765" y="54" text-anchor="middle">Burst of 2 to 6</text><text class="small" x="765" y="72" text-anchor="middle">AVFoundation</text>
+  <rect class="box" x="690" y="120" width="150" height="50" rx="6"/><text x="765" y="142" text-anchor="middle">Stage scorer</text><text class="small" x="765" y="158" text-anchor="middle">Vision</text>
+  <rect class="box" x="690" y="210" width="150" height="56" rx="6"/><text x="765" y="234" text-anchor="middle">Best close, best wide</text><text class="small" x="765" y="252" text-anchor="middle">4 + 4 a performer</text>
+  <rect class="box" x="440" y="210" width="200" height="56" rx="6"/><text x="540" y="234" text-anchor="middle">Named by performer</text><text class="small" x="540" y="252" text-anchor="middle">comedian-02, close</text>
+  <rect class="box" x="210" y="210" width="180" height="56" rx="6"/><text x="300" y="234" text-anchor="middle">Look, share, learn</text><text class="small" x="300" y="252" text-anchor="middle">as in crowd mode</text>
+  <path class="arrow" d="M130 58 H168"/><path class="arrow" d="M310 58 H348"/><path class="arrow" d="M470 58 H508"/><path class="arrow" d="M640 58 H688"/>
+  <path class="arrow" d="M575 120 V88"/><path class="arrow" d="M240 86 V118"/>
+  <path class="arrow" d="M765 86 V118"/><path class="arrow" d="M765 170 V208"/>
+  <path class="arrow" d="M240 170 V190 H540 V208"/>
+  <path class="arrow" d="M690 238 H642"/><path class="arrow" d="M440 238 H392"/>
+</svg>
+</div>
+<p>The top row runs all show long. The right column runs once per cue. The microphone side (hearing the room, the laugh trigger, the automatic level, the music gate) is the same code as in crowd mode.</p>
+<h3>Finding the performer</h3>
+<p>Before the show, <b>Aim</b> turns the camera on and a tap marks the stage: the banner, the mic stand or the back wall. Three times a second <code>StageEye</code> runs Vision's <code>VNDetectHumanRectanglesRequest</code>, <code>VNDetectHumanBodyPoseRequest</code> and <code>VNDetectFaceRectanglesRequest</code> on a frame of the live picture. <code>Stage.pick</code> then chooses the performer: with a mark, the person nearest it (a quarter of the picture to the side at most, so the front row and people walking past are out); without one, the person highest in the picture, because a stage is seen over the heads of the crowd. Either way a person whose face is seen goes first: the performer faces the camera, the crowd has its back to it. A yellow frame on the screen shows who is followed.</p>
+<p>The mark is stored with the zoom it was made at and moves out from the middle as the zoom grows. Focus and exposure are pointed at the performer's head about once a second, so a bright face on a dark stage sets the exposure. With nobody at the mark for a second and a half the status says "Stage empty" and no laugh takes a photo. Music holds photos back as in crowd mode.</p>
+<p>When the phone is moved to a new place the mark no longer points at the stage. It is forgotten, and a tap on the picture marks the stage again.</p>
+<h3>Zoom</h3>
+<p>From seven metres the 1x lens shows a person at under a fifth of the picture's height, far too small. <code>StageFraming</code> asks for the zoom at which the body fills 62% of the height (room for raised arms), up to the longest lens (5x on a 15 Pro Max), and asks again whenever the body is a quarter off that. Close and wide pictures are both cut from the same photo, so there is no lens change mid set.</p>
+<h3>Checked against</h3>
+<p>Tests with made-up boxes, joints, shirts and photos. The lab command <code>camlab stage</code> on 14 frames of a real set filmed on a phone from the audience: without a mark it first chose a head in the front row; with the face rule it found a person with a face in 10 of 14. Four of the results were read by eye: three were the comedian, and one of the faceless four was the front row again (the comedian had turned away). On the phone the self-test showed three looks a second and no stalled screen. One home test of 30 seconds in daylight gave one photo: upright, in focus, the face box and the close cut on the person, with the zoom going from 1x to 2.7x. Not checked: everything on a real stage, including whether the frame on the screen sits on the person.</p>
 <h3>What to adjust</h3>
 <ul>
-  <li><code>ShowName.before</code> and <code>after</code>, the slack of 1 and 2 hours.</li>
+  <li><code>Stage.side</code> (0.25) and <code>Stage.above</code> (0.3): how far from the mark a performer may be.</li>
+  <li><code>StageFraming.fill</code> (0.62): lower if raised arms are cut off, higher if close cuts are soft.</li>
+  <li>The shutter cap, 1/120 s in this mode: slower if stage light proves too weak for the long lens.</li>
 </ul>
 
-<h2 id="look">The look after the show</h2>
+<h2 id="cues">When a photo is taken</h2>
+<div class="meta"><span><b>Frameworks:</b> Vision (<code>VNDetectHumanBodyPoseRequest</code>); the cues are plain Swift</span><span><b>Code:</b> <a href="https://github.com/harryf/comedy_cam/blob/main/Sources/CamCore/Comedian/Pose.swift">CamCore/Comedian/Pose.swift</a> (<code>Pose</code>, <code>GestureCue</code>), <a href="https://github.com/harryf/comedy_cam/blob/main/App/Comedian/ComedianDirector.swift">App/Comedian/ComedianDirector.swift</a>, <a href="https://github.com/harryf/comedy_cam/blob/main/Sources/CamCore/Shared/LaughTrigger.swift">CamCore/Shared/LaughTrigger.swift</a></span></div>
+<p>Crowd mode has one trigger. Comedian mode has three, and each photo remembers which one took it (<code>laugh</code>, <code>gesture</code>, <code>steady</code>), so the learning data can say which kind gives the keepers.</p>
+<ul>
+  <li><b>A laugh</b>, as in crowd mode: the burst lasts as long as the laugh.</li>
+  <li><b>An act-out.</b> <code>Pose.energy</code> measures how far the body is from standing at the microphone, with the torso as the ruler (the shoulders' width when the hips are hidden behind the crowd): an arm flung out to the side or up over the head, a lean, a crouch, a wide stride. A hand at the mouth counts for nothing, since that is the microphone. <code>GestureCue</code> fires once when the energy passes 0.55 and again only after it has fallen under 0.35 and four seconds have gone by. Three photos.</li>
+  <li><b>In between</b>, every 20 seconds while somebody is on stage: two photos. This is what fills the set when a room is quiet.</li>
+</ul>
+<p>There is no look back yet: a laugh comes after the punchline, and the face that caused it may be gone by the time the burst starts.</p>
+<p>None of the three fires while music plays, while the phone is being moved, or while the stage is empty. Each one that is held back leaves a <code>passed</code> line in the log with the reason.</p>
+<h3>What to adjust</h3>
+<ul>
+  <li><code>GestureCue.on</code> (0.55) and the ramps in <code>Pose</code>: from the <code>energy</code> lists in the log's burst lines.</li>
+  <li>The 20 seconds in between is a setting under the gear (<code>steadyEvery</code>); 0 turns it off.</li>
+</ul>
+
+<h2 id="cuts">Close and wide</h2>
+<div class="meta"><span><b>Frameworks:</b> Vision (face landmarks, capture quality, body pose), ImageIO</span><span><b>Code:</b> <a href="https://github.com/harryf/comedy_cam/blob/main/Sources/CamCore/Comedian/StageShot.swift">CamCore/Comedian/StageShot.swift</a> (<code>StageShot</code>, <code>StageScorer</code>, <code>Cut</code>), <a href="https://github.com/harryf/comedy_cam/blob/main/Sources/CamCore/Comedian/Roster.swift">CamCore/Comedian/Roster.swift</a> (<code>Roster</code>)</span></div>
+<p>A comedian wants two kinds of picture: the face, and the whole figure on the stage. Both are cut from the same photo, so one burst can give both and there is no lens change mid set. The cut is stored with the photo as a frame, and <a href="#look">the look</a> crops there.</p>
+<p><code>StageScorer</code> measures the kept-size photo: the body box, the face (landmarks, Apple's capture quality, how far the head is turned), the mouth and the pose. The <b>close score</b> is the face seen whole and facing the lens, times a lively mouth, times sharpness: a close cut under about 450 pixels high is mush and one over 1,100 is fine. The <b>wide score</b> is the whole body inside the photo, the face seen, and above all the pose's energy. From each burst the best close and the best wide photo are kept, the cut this performer has fewer of first. Both cuts are 4 to 5 upright: close is 3.6 face heights with air over the head, wide is the body plus a quarter.</p>
+<p><b>Which stay.</b> Photos are named by who, when and which cut: <code>comedian-02_211432-123_close</code>, and shared with the date in front. <code>Roster</code> keeps of each performer the best four close and four wide (a setting), and of two photos less than 12 seconds apart only the better one, so the keepers are different moments.</p>
+<h3>What to adjust</h3>
+<ul>
+  <li><code>floor</code> (0.08) in <code>ComedianDirector</code>, low on purpose: it only stops pictures without a face, the allowance does the choosing, and the 450 to 1,100 pixel ramp in <code>StageShot</code>.</li>
+  <li>How many of each cut are kept per performer is a setting under the gear (<code>keepEach</code>, 4).</li>
+  <li>A close cut from far away is soft, because it is a small part of the photo. If that proves to be the limit, the fix is a second, closer photo, not a number.</li>
+</ul>
+
+<h2 id="who">Who is who</h2>
+<div class="meta"><span><b>Frameworks:</b> Core Image (chest colours)</span><span><b>Code:</b> <a href="https://github.com/harryf/comedy_cam/blob/main/Sources/CamCore/Comedian/Acts.swift">CamCore/Comedian/Acts.swift</a> (<code>Wear</code>, <code>Acts</code>), <a href="https://github.com/harryf/comedy_cam/blob/main/Sources/CamCore/Comedian/Roster.swift">CamCore/Comedian/Roster.swift</a> (<code>Billing</code>)</span></div>
+<p>The lineup is not known to the app yet (the Stage Timer link comes later), so performers are numbered in the order of their first kept photo (<code>Billing</code>): <code>comedian-01</code>, <code>comedian-02</code>. Whoever sets up the phone or walks across the stage gets no number. Clothing is not read for a second and a half after the zoom moves. <code>Wear</code> reads the colours of the chest (eight colours round the wheel and four greys) and <code>Acts</code> weighs two seconds of looks: under half overlap with the current person it is somebody else, and over 0.7 overlap with somebody seen before it is that person again, so the host keeps one number all night. This is clothing, not faces, it says nothing about who somebody is, and it is not kept after the show. Two performers in the same black shirt will share a number.</p>
+<h3>Checked against</h3>
+<p>Tests with made-up shirts. In the one home test a single person was counted as two acts; why is not known, because that version did not log the act. Since then clothing is not read just after a zoom move, and every burst line carries <code>act</code> and <code>acts</code>.</p>
+<h3>What to adjust</h3>
+<ul>
+  <li><code>Acts.same</code> (0.7) and <code>other</code> (0.5): from the <code>like</code> value in the log if one performer gets two numbers or two share one.</li>
+</ul>
+
+<div class="part" id="part-after">
+  <div class="kicker">Part 4</div>
+  <div class="name">After the show</div>
+  <p>The same in both modes: a look, a share to the Mac, and the data to learn from.</p>
+</div>
+
+<h2 id="look">The look</h2>
 <div class="meta"><span><b>Frameworks:</b> Core Image, ImageIO</span><span><b>Code:</b> <a href="https://github.com/harryf/comedy_cam/blob/main/Sources/CamCore/Shared/LookEngine.swift">CamCore/Shared/LookEngine.swift</a>, <a href="https://github.com/harryf/comedy_cam/blob/main/App/Shared/ReviewView.swift">App/Shared/ReviewView.swift</a></span></div>
 <p>The aim is a photo that looks like a night at a comedy club, not like a photo shoot: faces readable, the room still dark, warm light, some grain left. A <code>Look</code> is four values (preset, strength, crop on or off, a brightness nudge). The show has one, and any photo can carry its own.</p>
 <h3>Crop</h3>
 <p>A photo from a phone that stood crooked is turned level first (see <a href="#motion">Standing still, and moved</a>). <code>LookEngine.cropRect</code> uses the face boxes stored with each photo. It takes the lead faces (worth at least 40% of the best), and cuts so that the tallest of them is about a seventh of the picture's height. The crop keeps the photo's shape, is never smaller than 60% of the photo, and places the faces 42% from the top so that a headline fits underneath. If the result would be 90% of the photo or more, the photo is left whole.</p>
+<p>That is the crowd's crop. A comedian photo already knows where to cut: its close or wide frame, 4 to 5 upright, chosen when the photo was kept (see <a href="#cuts">Close and wide</a>). The look uses that frame and works out nothing from the faces.</p>
 <h3>Light and colour</h3>
 <div class="tablewrap"><table>
   <tr><th>Step</th><th>Core Image filter</th><th>What it does</th></tr>
@@ -412,8 +596,8 @@ photo score = (worth₁ + 0.8·worth₂ + 0.6·worth₃ + 0.4·worth₄)
 
 <h2 id="out">Sharing, labels, Photos</h2>
 <div class="meta"><span><b>Frameworks:</b> PhotoKit, ImageIO, Core Location, UIKit</span><span><b>Code:</b> <a href="https://github.com/harryf/comedy_cam/blob/main/App/Shared/PhotoAlbum.swift">App/Shared/PhotoAlbum.swift</a>, <a href="https://github.com/harryf/comedy_cam/blob/main/App/Shared/Handover.swift">App/Shared/Handover.swift</a>, <a href="https://github.com/harryf/comedy_cam/blob/main/App/Shared/Locator.swift">App/Shared/Locator.swift</a></span></div>
-<p><b>Export.</b> <code>LookEngine.export</code> renders a photo with its look to a JPEG and writes labels into the file with ImageIO: IPTC keywords (IN YOUR FACE Comedy, audience, laughing, big laugh, the venue, the show name), a caption with the show name, the laugh number and score, the GPS position, and the original EXIF data. PhotoKit gives apps no tag field, so the file is the only place for them. macOS reads them; the iPhone's Photos app may not show them.</p>
-<p><b>Sharing.</b> "Share all" renders every photo to a temporary folder and opens <code>UIActivityViewController</code> with the files. AirDrop is its first row; Save to Files and the rest follow. Nothing goes into the Photos library on this way out. When the sheet reports that something was sent, the show is marked as shared and offers a button to delete it from the phone. The temporary copies go when the show is deleted and at the next launch.</p>
+<p><b>Export.</b> <code>LookEngine.export</code> renders a photo with its look to a JPEG and writes labels into the file with ImageIO: IPTC keywords (IN YOUR FACE Comedy, the venue, the show name, and by mode: audience, laughing, big laugh and the position, or comedian, the performer's number and close or wide), a caption with the show name, the laugh number and score, the GPS position, and the original EXIF data. PhotoKit gives apps no tag field, so the file is the only place for them. macOS reads them; the iPhone's Photos app may not show them.</p>
+<p><b>Sharing.</b> "Share all" renders every photo to a temporary folder (a comedian's photo is named by who, when and which cut, with the date in front) and opens <code>UIActivityViewController</code> with the files. AirDrop is its first row; Save to Files and the rest follow. Nothing goes into the Photos library on this way out. When the sheet reports that something was sent, the show is marked as shared and offers a button to delete it from the phone. The temporary copies go when the show is deleted and at the next launch.</p>
 <p><b>Photos.</b> "Copy to Photos" puts the finished photos into a folder "Comedy Cam" (<code>PHCollectionList</code>) with one album per show, named by the show or by date and venue. It is off by default, with a switch in Settings to do it at every Stop. Each asset gets the capture time and the location. Copying a show again deletes the earlier copies first, which iOS confirms with the user.</p>
 <p><b>Place.</b> <code>CLLocationManager</code> asks for one position at Start, and <code>CLGeocoder</code> turns it into a name. A venue name typed in the review screen is remembered and reused within 150 metres.</p>
 
@@ -434,7 +618,15 @@ photo score = (worth₁ + 0.8·worth₂ + 0.6·worth₃ + 0.4·worth₄)
 <p><b>Home.</b> <code>scripts/pull.sh</code> copies shows by cable into <code>lab-out/shows</code>, which is not in the repo. Without a cable, "Send learning data" in a show's menu packs everything but the photos into one zip (<code>NSFileCoordinator</code>, reading a folder for uploading) and opens the share sheet. <code>camlab learn lab-out/shows/*</code> prints per show: photos by trigger and what became of them, what was passed over and why, near misses with their clock time, and the agreement figure. The loop is: show, pull, read, change one line, replay it on every show pulled so far (<code>camlab replay</code> on the sound files, <code>camlab faces</code> or <code>stage</code> on the frames), ship.</p>
 <p><b>Cost and privacy.</b> The switch is "Keep learning data" under the gear, on by default. The small pictures show the audience, so they stay on the phone and the Mac only, go when the show is deleted, and can be deleted alone from the show's menu. A photo deleted in the review leaves its small copy behind until then. A show without photos is still thrown away at Stop, unless it ran five minutes or more with the switch on: that show is the one most worth reading. The video frames now run all through a crowd show, which costs battery; how much is not measured.</p>
 
-<h2 id="tune">What to tune, in one table</h2>
+<div class="part" id="part-ref">
+  <div class="kicker">Part 5</div>
+  <div class="name">Reference</div>
+  <p>The numbers that can be turned, the Mac lab, and what is not proven.</p>
+</div>
+
+<h2 id="tune">What to tune</h2>
+<p>The rule of the repo: change a number after a replay in the lab, and keep the tests green. Every line below is written into the <code>settings</code> line of a show's log, so a show always says which numbers it ran with.</p>
+<h3>Both modes</h3>
 <div class="tablewrap"><table>
   <tr><th>If</th><th>Change</th><th>Where</th><th class="num">Now</th></tr>
   <tr><td>Too many or too few photos a show</td><td><code>share</code></td><td>AutoLevel.swift</td><td class="num">0.06</td></tr>
@@ -444,22 +636,39 @@ photo score = (worth₁ + 0.8·worth₂ + 0.6·worth₃ + 0.4·worth₄)
   <tr><td>Applause gives too many photos</td><td>cheer weight</td><td>LaughScore.swift</td><td class="num">0.7</td></tr>
   <tr><td>Photos during music or walk-on applause</td><td><code>memory</code>, <code>musicOn</code>, <code>speechOn</code></td><td>MusicGate.swift</td><td class="num">8 s, 0.7, 0.2</td></tr>
   <tr><td>Photos start late after the music</td><td><code>talk</code>, <code>longestHold</code></td><td>MusicGate.swift</td><td class="num">0.45, 20 s</td></tr>
-  <tr><td>Blurred faces</td><td>shutter cap</td><td>Camera.swift (<code>tune</code>)</td><td class="num">1/60 s</td></tr>
-  <tr><td>Too much grain</td><td>shutter cap, the other way</td><td>Camera.swift (<code>tune</code>)</td><td class="num">1/60 s</td></tr>
+  <tr><td>Photos held back though nobody touched the phone</td><td><code>rough</code></td><td>Steady.swift</td><td class="num">0.25 rad/s, 0.12 g</td></tr>
+  <tr><td>The show waits for the whole count before it begins</td><td><code>quiet</code>, <code>settle</code></td><td>Steady.swift, Countdown.swift</td><td class="num">0.06, 0.04, 3 s</td></tr>
+  <tr><td>A nudge makes a new position, or a real move does not</td><td><code>turned</code>, <code>carried</code></td><td>Steady.swift</td><td class="num">3°, 5 s</td></tr>
+  <tr><td>Faces too dark or too bright after the look</td><td>target and dead zone</td><td>LookEngine.swift (<code>render</code>)</td><td class="num">0.33, 0.26 to 0.45</td></tr>
+  <tr><td>Phone dies before the end</td><td>sensor frame rate, burst size</td><td>Camera.swift, Show.swift</td><td class="num">15 fps, 3 to 6</td></tr>
+</table></div>
+<h3>Crowd mode</h3>
+<div class="tablewrap"><table>
+  <tr><th>If</th><th>Change</th><th>Where</th><th class="num">Now</th></tr>
+  <tr><td>Blurred faces</td><td><code>shutter</code></td><td>CrowdDirector.swift</td><td class="num">1/60 s</td></tr>
+  <tr><td>Too much grain</td><td><code>shutter</code>, the other way</td><td>CrowdDirector.swift</td><td class="num">1/60 s</td></tr>
   <tr><td>Wrong photo kept from a burst</td><td>the two ramps</td><td>FaceScorer.swift</td><td class="num">0.08 to 0.45, 0.28 to 0.45</td></tr>
   <tr><td>Single faces kept over groups, or the other way</td><td>face weights, <code>together</code>, <code>crowd</code></td><td>FaceScorer.swift (<code>ScoredShot</code>)</td><td class="num">1, 0.8, 0.6, 0.4</td></tr>
   <tr><td>Grins counted as laughs, or missed</td><td><code>joinFrom</code></td><td>FaceScorer.swift</td><td class="num">0.3</td></tr>
   <tr><td>Too many photos of the same people</td><td><code>fade</code>, <code>least</code>, <code>reach</code></td><td>Seats.swift</td><td class="num">0.35, 0.4, 0.9</td></tr>
-  <tr><td>Photos held back though nobody touched the phone</td><td><code>rough</code></td><td>Steady.swift</td><td class="num">0.25 rad/s, 0.12 g</td></tr>
-  <tr><td>The show waits for the whole count before it begins</td><td><code>quiet</code>, <code>settle</code></td><td>Steady.swift, Countdown.swift</td><td class="num">0.06, 0.04, 3 s</td></tr>
-  <tr><td>A nudge makes a new position, or a real move does not</td><td><code>turned</code>, <code>carried</code></td><td>Steady.swift</td><td class="num">3°, 5 s</td></tr>
   <tr><td>Empty laughs kept, or good ones dropped</td><td><code>floor</code></td><td>BurstPicker.swift</td><td class="num">0.12</td></tr>
   <tr><td>Zoom cuts heads or stays too wide</td><td><code>margin</code>, <code>most</code></td><td>Framing.swift</td><td class="num">0.12, 2.5</td></tr>
   <tr><td>Crops too tight or too loose</td><td>lead face share, <code>smallest</code></td><td>LookEngine.swift (<code>cropRect</code>)</td><td class="num">1/7, 0.6</td></tr>
-  <tr><td>Faces too dark or too bright after the look</td><td>target and dead zone</td><td>LookEngine.swift (<code>render</code>)</td><td class="num">0.33, 0.26 to 0.45</td></tr>
-  <tr><td>Phone dies before the end</td><td>sensor frame rate, burst size</td><td>Camera.swift, Show.swift</td><td class="num">15 fps, 3 to 6</td></tr>
 </table></div>
-<p>The rule of the repo: change a number after a replay in the lab, and keep the tests green.</p>
+<h3>Comedian mode</h3>
+<div class="tablewrap"><table>
+  <tr><th>If</th><th>Change</th><th>Where</th><th class="num">Now</th></tr>
+  <tr><td>The wrong person is followed</td><td><code>side</code>, <code>above</code></td><td>Stage.swift</td><td class="num">0.25, 0.3</td></tr>
+  <tr><td>Raised arms cut off, or close cuts soft</td><td><code>fill</code></td><td>Stage.swift (<code>StageFraming</code>)</td><td class="num">0.62</td></tr>
+  <tr><td>Act-outs missed, or every wave of a hand shot</td><td><code>on</code>, <code>off</code>, the ramps in <code>Pose</code></td><td>Pose.swift (<code>GestureCue</code>)</td><td class="num">0.55, 0.35</td></tr>
+  <tr><td>Too many or too few photos of a quiet set</td><td><code>steadyEvery</code></td><td>the gear</td><td class="num">20 s</td></tr>
+  <tr><td>Too many or too few photos per performer</td><td><code>keepEach</code></td><td>the gear</td><td class="num">4 close, 4 wide</td></tr>
+  <tr><td>Keepers of one performer look alike</td><td>the gap between keepers</td><td>Roster.swift</td><td class="num">12 s</td></tr>
+  <tr><td>Pictures without a face kept, or good ones dropped</td><td><code>floor</code></td><td>ComedianDirector.swift</td><td class="num">0.08</td></tr>
+  <tr><td>Close cuts too soft to use</td><td>the sharpness ramp</td><td>StageShot.swift</td><td class="num">450 to 1,100 px</td></tr>
+  <tr><td>One performer gets two numbers, or two share one</td><td><code>same</code>, <code>other</code></td><td>Acts.swift</td><td class="num">0.7, 0.5</td></tr>
+  <tr><td>Blurred act-outs, or too much grain</td><td><code>shutter</code></td><td>ComedianDirector.swift</td><td class="num">1/120 s</td></tr>
+</table></div>
 
 <h2 id="lab">The Mac lab</h2>
 <div class="meta"><span><b>Code:</b> <a href="https://github.com/harryf/comedy_cam/blob/main/Sources/camlab/main.swift">Sources/camlab/main.swift</a>, <a href="https://github.com/harryf/comedy_cam/blob/main/Tests/CamCoreTests/CamCoreTests.swift">Tests/CamCoreTests</a>, <a href="https://github.com/harryf/comedy_cam/blob/main/Package.swift">Package.swift</a></span></div>
@@ -469,6 +678,7 @@ swift run camlab replay *.csv --quiet              # automatic line and music ga
 swift run camlab auto show.csv --scale 0.6         # replay the automatic level, here on a quieter room
 swift run camlab faces photo1.jpg photo2.jpg --detail
 swift run camlab look photo.jpg --out finished.jpg --preset club
+swift run camlab stage photo.jpg --mark 0.5,0.4 --out cuts  # comedian mode: who is found, scores, the two cuts
 scripts/pull.sh                                      # shows from the phone into lab-out/shows
 swift run camlab learn lab-out/shows/*               # what each show did, passed over, and how the score sits with the verdicts
 scripts/test.sh                                      # 122 tests</code></pre>
@@ -477,7 +687,7 @@ scripts/test.sh                                      # 122 tests</code></pre>
 
 <h2 id="open">Not proven yet</h2>
 <ul>
-  <li>No real show has been shot. The first version worked in a living room; the current one has only been tested on the Mac and compiled for the phone.</li>
+  <li>No real show has been shot in either mode. Crowd mode's first version worked in a living room. Comedian mode has had one home test of 30 seconds. Since then both are tested on the Mac, and on the phone by a self-test that starts and stops a show.</li>
   <li>Show names from a calendar, carrying on in the same folder, and the delete after sharing: tested as logic on the Mac, not yet seen on a phone.</li>
   <li>Battery life over a two and a half hour show is unmeasured. The log records the drain.</li>
   <li>How the 1/60 s shutter cap looks in a truly dark room.</li>
@@ -487,6 +697,7 @@ scripts/test.sh                                      # 122 tests</code></pre>
   <li>The motion lines. They are first guesses: no show's shaking has been measured, and the level's sign has not been seen on a photo from the phone.</li>
   <li>The music gate on a whole show with a break. The recordings it was set on are single sets, mostly 10 to 30 minutes, each with one walk-on.</li>
   <li>How right the listener is. 33 hours were replayed, but nobody has marked the true laughs in them.</li>
+  <li>The learning loop. The phone writes the notes, but no show with photos and verdicts has been pulled and read yet, so no line has been changed from real data. The battery cost of keeping frames all show is not measured.</li>
   <li>Comedian mode on a stage. Its lines are first guesses. Open above all: whether the long lens is sharp enough from seven metres in stage light, whether act-outs set it off, and whether clothing tells a night's performers apart.</li>
 </ul>
 <p>The full list of claims, with the evidence for each closed one, is in <a href="https://github.com/harryf/comedy_cam/blob/main/ISA.md"><code>ISA.md</code></a>. Setup and show-night steps are in the <a href="https://github.com/harryf/comedy_cam/blob/main/README.md">README</a>.</p>
