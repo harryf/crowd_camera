@@ -667,11 +667,15 @@ final class Show: ObservableObject {
         defer { burst = nil }
         var photos: [Data] = []
         var took: [Int] = []
+        // The camera's own time per photo, apart from the waits between.
+        var cameraMs: [Int] = []
         let wanted: Int? = cue == .laugh ? nil : (cue == .gesture || cue == .face ? 3 : 2)
         while phase == .running, !moving, photos.count < most,
               wanted.map({ photos.count < $0 }) ?? (laughing || photos.count < fewest) {
             do {
+                let asked = Date()
                 photos.append(try await camera.shoot(quick: director.quickBursts))
+                cameraMs.append(Int(Date().timeIntervalSince(asked) * 1000))
                 took.append(Int(Date().timeIntervalSince(seen) * 1000))
             } catch {
                 if let show = record { store.log(show, "shot_failed", ["error": "\(error)"]) }
@@ -693,7 +697,7 @@ final class Show: ObservableObject {
         }
         var line: [String: Any] = ["laugh": number, "shots": photos.count, "ids": ids.compactMap { $0 },
                                    "kept_scores": verdict.keptScores, "frames": stills == nil ? "" : name,
-                                   "cue": cue.rawValue, "took_ms": took,
+                                   "cue": cue.rawValue, "took_ms": took, "camera_ms": cameraMs,
                                    "scores": verdict.scores.map { ($0 * 100).rounded() / 100 },
                                    "kept": verdict.picks.map(\.index), "seats": director.people,
                                    "iso": light.iso, "shutter": light.shutter,

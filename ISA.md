@@ -1,6 +1,6 @@
 ---
 phase: climbing
-progress: 86/144
+progress: 87/147
 task: iPhone app photographing comedy shows: the laughing audience (built), the comedian (next)
 slug: crowd-camera
 project: crowd-camera
@@ -179,6 +179,9 @@ Round 6 (11 Dec, evening), Harry: "If a show folder is created but contains no i
 - [ ] C133: On the phone a comedian burst comes at about three photos a second and the photos are good enough. Probe: `took_ms` in a pulled show, eyes.
 - [ ] C134: The zoom steps out within about a second when the performer nears an edge. Probe: pull, `zoom` lines against the boxes.
 - [ ] C135: After Aim then Start the screen shows the count over the live picture, then "Starting", then the show, and never the first screen. Probe: Harry's eyes.
+- [ ] C137: A calm or half turned face at home distance gets a close cut, and one arm thrown out fires the gesture cue. Probe: pull, burst lines, eyes.
+- [ ] C138: The burst log says where the time between photos goes. Probe: `camera_ms` against `took_ms` in a pulled show.
+- [x] C139: On the stored frames the new gesture line fires on the two act-outs and on no other frame. Probe: `camlab stage` over 61 frames, 12 Dec 15:00: 0.89 and 0.6, the rest 0.24 and under.
 - [x] C136: Between the count and the show the phase is never idle. Probe: `scripts/selftest.sh comedian aim` on the phone, 12 Dec 14:50: countdown, opening, framing.
 - [x] C131: Closed eyes are no expression and halve a calm close cut. Probe: `MienTests`, `StageShotTests`; the blink photo of the third test reads eye 0.11.
 - [x] A6: A mode that is not built can be neither chosen nor started. Probe: `Mode.ready` test; rg for a mode picker in `App/`.

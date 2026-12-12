@@ -46,10 +46,12 @@ public struct Pose: Sendable, Equatable {
     }
 
     /// One arm: flung out to the side, or up over the head. A hand at the
-    /// mouth is neither.
+    /// mouth is neither. A whole arm held out reads as about 0.7 torsos
+    /// (the wrist is found short of the hand, and the arm seldom points
+    /// straight sideways), so 0.85 is all the way.
     func arm(wrist: Joint, shoulder: Joint, torso: Double) -> Double {
         guard let w = at(wrist), let s = at(shoulder) else { return 0 }
-        let out = Pose.ramp(abs(w.x - s.x) / torso, from: 0.4, to: 1.2)
+        let out = Pose.ramp(abs(w.x - s.x) / torso, from: 0.35, to: 0.85)
         var up = 0.0
         if let nose = at(.nose) { up = Pose.ramp((nose.y - w.y) / torso, from: 0.1, to: 0.7) }
         return max(out, up)
@@ -58,7 +60,14 @@ public struct Pose: Sendable, Equatable {
     /// 0 to 1: how far the body is from standing at the microphone. First
     /// guesses throughout, to be set from real sets.
     public var energy: Double {
-        guard let torso else { return 0 }
+        let parts = self.parts.values.sorted(by: >)
+        guard parts.count >= 2 else { return 0 }
+        return min(1, parts[0] + 0.25 * parts[1])
+    }
+
+    /// What the energy is made of, for the lab and the log.
+    public var parts: [String: Double] {
+        guard let torso else { return [:] }
         let left = arm(wrist: .leftWrist, shoulder: .leftShoulder, torso: torso)
         let right = arm(wrist: .rightWrist, shoulder: .rightShoulder, torso: torso)
         let arms = max(left, right) * 0.85 + min(left, right) * 0.15
@@ -81,8 +90,7 @@ public struct Pose: Sendable, Equatable {
             stride = Pose.ramp(abs(a.x - b.x) / torso, from: 0.9, to: 1.7) * 0.8
         }
 
-        let parts = [arms, lean, drop, stride].sorted(by: >)
-        return min(1, parts[0] + 0.25 * parts[1])
+        return ["arms": arms, "lean": lean, "drop": drop, "stride": stride]
     }
 }
 
@@ -97,7 +105,7 @@ public struct GestureCue: Sendable {
     private var armed = true
     private var last = -1000.0
 
-    public init(on: Double = 0.55, off: Double = 0.35, rest: Double = 4) {
+    public init(on: Double = 0.45, off: Double = 0.3, rest: Double = 4) {
         self.on = on; self.off = off; self.rest = rest
     }
 

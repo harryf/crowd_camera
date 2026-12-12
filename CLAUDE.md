@@ -37,7 +37,7 @@ Harry has no paid Apple developer account. The app is signed with his free Apple
 ## Commands
 
 ```sh
-scripts/test.sh                                   # tests (135)
+scripts/test.sh                                   # tests (137)
 swift run camlab listen <audio> --csv out.csv   # laughs the phone would hear
 swift run camlab auto out.csv [--scale 0.6]     # replay the automatic level
 swift run camlab replay lab-out/corpus/*.csv --quiet   # automatic level and music gate over many recordings
@@ -98,6 +98,8 @@ I can run the tests, the lab, an iOS compile, an install and a launch (`xcrun de
 - Ad results: `bun script/meta-insights.ts --days 90` in `~/Code/personal/inyourfacecomedy` (read only) writes `script/meta-out/insights-<date>.json`; ad pictures are in `meta-ads/creative/bank/<set>/<id>-post.png`, their photos named in `meta-ads/bank/*.yml`.
 
 ## State on 12 December 2026
+
+Version 0.9.5 follows the fifth home test (32 s; the face cue caught an arm thrown out, but no close cut was kept and the gesture cue slept). Replayed on the 61 stored frames of the home tests (`camlab stage lab-out/shows/*/frames/*.jpg`, which now prints the pose's parts and joints): `StageShot.faceSeen` stretches Apple's face quality (0.05 to 0.45; it never passed 0.28 on those frames) and is mild on a half turned face (Vision's yaw comes in 45 degree steps), an arm is all the way out at 0.85 torsos, `GestureCue` fires at 0.45 (ordinary frames stayed under 0.25). Burst lines carry `camera_ms` beside `took_ms`: the fifth test's gaps were 0.6 to 0.75 s where 0.4 was expected and the log could not say why. Not seen with a person: `ISA.md` C137, C138.
 
 Version 0.9.4 follows Harry's finding that Aim then Start "went back" to the first screen. `scripts/selftest.sh comedian aim` (new: aims, taps Start with the usual count, prints the phase every half second) showed it: after the count the phase fell back to idle for up to a second while camera and microphone opened, so the first screen with a live Start button showed. New: `Phase.opening` ("Starting", buttons wait, Stop ignored) between the count and the show, also on Resume; after aiming the camera stays on under the count. Seen in the self-test's phases, not on the screen (`ISA.md` C135).
 

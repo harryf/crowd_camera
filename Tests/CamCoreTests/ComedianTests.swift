@@ -310,7 +310,31 @@ import Testing
     }
 
     @Test func aClearFaceBeatsAHiddenOne() {
-        #expect(Self.shot(quality: 0.9).closeScore > Self.shot(quality: 0.3).closeScore * 2)
+        #expect(Self.shot(quality: 0.4).closeScore > Self.shot(quality: 0.15).closeScore * 2)
+    }
+
+    /// The fifth home test: a small face half turned, arm out, was the
+    /// best photo of the run and got no close cut.
+    @Test func aSmallHalfTurnedFaceIsStillAClosePicture() {
+        var shot = Self.shot(quality: 0.23)
+        shot.turned = 0.79
+        shot.lively = 0.39
+        #expect(shot.closeScore > 0.08)
+        var profile = shot
+        profile.turned = 1.57
+        #expect(profile.closeScore < shot.closeScore * 0.5)
+    }
+
+    @Test func oneArmHeldOutIsAnActOut() {
+        // Joints of that photo: right wrist far out, left hand at the mouth.
+        let pose = Pose(joints: [.nose: CGPoint(x: 0.49, y: 0.44), .leftShoulder: CGPoint(x: 0.51, y: 0.48),
+                                 .rightShoulder: CGPoint(x: 0.38, y: 0.48), .leftWrist: CGPoint(x: 0.56, y: 0.54),
+                                 .rightWrist: CGPoint(x: 0.21, y: 0.52), .leftHip: CGPoint(x: 0.5, y: 0.67),
+                                 .rightHip: CGPoint(x: 0.41, y: 0.67)], aspect: 0.75)
+        #expect(pose.energy >= GestureCue().on)
+        var rest = pose
+        rest.joints[.rightWrist] = CGPoint(x: 0.44, y: 0.56)
+        #expect(rest.energy < GestureCue().off)
     }
 
     @Test func anActOutMakesTheBetterWidePicture() {

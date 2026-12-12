@@ -46,6 +46,8 @@ public struct StageShot: Sendable {
     /// The face as measured, for the log.
     public var expression: Mien?
     public var energy: Double
+    /// The body's joints, when they were found.
+    public var pose: Pose?
     /// The photo's size in pixels.
     public var width: Int
     public var height: Int
@@ -60,11 +62,20 @@ public struct StageShot: Sendable {
         min(1, max(0, (x - from) / (to - from)))
     }
 
-    /// 0 to 1: the whole face seen, facing the lens.
+    /// 0 to 1: the whole face seen, facing the lens. Apple's quality
+    /// figure runs low on the small face of somebody on a stage (0 to 0.28
+    /// over 61 frames of the home tests), so it is stretched. The turn
+    /// comes in steps of 45 degrees: half turned is still a face, a
+    /// profile is not.
     public var faceSeen: Double {
         guard face != nil else { return 0 }
-        return faceQuality * (1 - 0.7 * StageShot.ramp(turned, from: 0.35, to: 0.9))
+        return StageShot.ramp(faceQuality, from: StageShot.dim, to: StageShot.clear)
+            * (1 - 0.7 * StageShot.ramp(turned, from: 0.6, to: 1.4))
     }
+
+    /// Face quality that counts as nothing, and as a clear face.
+    public static let dim = 0.05
+    public static let clear = 0.45
 
     private var aspect: Double { Double(width) / Double(max(1, height)) }
 
@@ -170,7 +181,7 @@ public enum StageScorer {
                 }
             }
         }
-        if let pose = pose(poses.results ?? [], in: body ?? shot.face, aspect: aspect) { shot.energy = pose.energy }
+        if let pose = pose(poses.results ?? [], in: body ?? shot.face, aspect: aspect) { shot.energy = pose.energy; shot.pose = pose }
         return shot
     }
 

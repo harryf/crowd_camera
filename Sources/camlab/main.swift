@@ -298,6 +298,14 @@ func stage(_ args: [String]) throws {
             let parts = e.parts().sorted { $0.key < $1.key }.map { "\($0.key) \(two($0.value))" }.joined(separator: " ")
             print("    lively \(two(shot.lively)) against the stock rest: \(parts)  [open \(two(e.open)) wide \(two(e.wide)) brow \((e.brow * 1000).rounded() / 1000) eye \(two(e.eye)) roll \(two(e.roll))]")
         }
+        if let pose = shot.pose {
+            let parts = pose.parts.sorted { $0.key < $1.key }.map { "\($0.key) \(two($0.value))" }.joined(separator: " ")
+            let have = Pose.Joint.allCases.filter { pose.joints[$0] != nil }.map(\.rawValue).joined(separator: ",")
+            print("    pose \(parts)  joints \(have)")
+            for j in [Pose.Joint.leftWrist, .rightWrist, .leftShoulder, .rightShoulder, .leftHip, .rightHip, .nose] {
+                if let p = pose.joints[j] { print("      \(j.rawValue) \(two(p.x)),\(two(p.y))") }
+            }
+        }
         guard let out else { continue }
         let whole = CIImage(cgImage: image)
         if let body = shot.body, let wear = Wear.read(whole, body: body, context: LookEngine.context) {
