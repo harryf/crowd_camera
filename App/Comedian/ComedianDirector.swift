@@ -12,13 +12,15 @@ final class ComedianDirector: Director {
     let mode = Mode.comedian
     /// Hands move fast in an act-out.
     let shutter: Int32 = 120
-    var zoom = 1.0 { didSet { aim.set(stage, zoom); sizes = [] } }
+    var zoom = 1.0 { didSet { aim.set(stage, zoom); sizes = []; zoomed = now } }
     var stage = Stage.middle { didSet { aim.set(stage, zoom) } }
     private(set) var ready = false
 
     private var acts = Acts()
-    /// Added to the acts' numbers when a show is carried on.
-    private var before = 0
+    /// Numbers go to acts with their first kept photo.
+    private var billing = Billing()
+    /// When the zoom last moved. Clothing is not read while the picture settles.
+    private var zoomed = -100.0
     private var gesture = GestureCue()
     private let aim = Aim()
     private var tell: (@MainActor (Sight) -> Void)?
@@ -31,20 +33,21 @@ final class ComedianDirector: Director {
     /// Body heights since the last zoom, newest last.
     private var sizes: [Double] = []
 
-    /// A burst under this score in both cuts leaves nothing. First guess.
-    private let floor = 0.15
+    /// A cut under this score is not kept. Low on purpose: it only stops
+    /// pictures without a face, the allowance does the choosing.
+    private let floor = 0.08
 
     private var each: Int { max(1, UserDefaults.standard.object(forKey: "keepEach") as? Int ?? 4) }
     private var steadyEvery: Double { Double(UserDefaults.standard.object(forKey: "steadyEvery") as? Int ?? 20) }
 
-    var people: Int { acts.count }
-    private var who: Int? { acts.current.map { $0 + before } }
+    var people: Int { billing.count }
+    private var who: Int? { billing.number(of: acts.current) }
     private var now: Double { Date().timeIntervalSince(began) }
 
     func reset(after photos: [PhotoRecord]) {
         // The people seen so far tonight stay known; a show carried on
         // from an earlier Start counts on from its last performer.
-        if acts.count == 0 { before = photos.compactMap(\.who).max() ?? 0 }
+        if acts.count == 0 { billing = Billing(before: photos.compactMap(\.who).max() ?? 0) }
         gesture = GestureCue()
         sizes = []
     }
@@ -74,7 +77,7 @@ final class ComedianDirector: Director {
         var sight = Sight()
         if let body = glimpse.body {
             lastSeen = time
-            if let wear = glimpse.wear { acts.feed(time: time, wear: wear) }
+            if let wear = glimpse.wear, time - zoomed >= 1.5 { acts.feed(time: time, wear: wear) }
             sizes.append(Double(body.height))
             if sizes.count > 12 { sizes.removeFirst(sizes.count - 12) }
             follow(body, time: time)
@@ -143,7 +146,8 @@ final class ComedianDirector: Director {
         }
         func two(_ x: Double) -> Double { (x * 100).rounded() / 100 }
         return Verdict(scores: shots.map { max($0.closeScore, $0.wideScore) }, picks: picks,
-                       log: ["cue": cue.rawValue, "who": person ?? 0, "like": two(acts.likeness),
+                       log: ["cue": cue.rawValue, "who": picks.first?.who ?? person ?? 0, "like": two(acts.likeness),
+                             "act": acts.current ?? 0, "acts": acts.count,
                              "close": shots.map { two($0.closeScore) }, "wide": shots.map { two($0.wideScore) },
                              "energy": shots.map { two($0.energy) }, "face": shots.map { two($0.faceQuality) },
                              "close_px": shots.map { Int($0.closePixels) }, "cuts": picks.map { $0.cut?.rawValue ?? "" }])
@@ -154,7 +158,8 @@ final class ComedianDirector: Director {
     }
 
     private func keeper(_ index: Int, _ shot: StageShot, _ cut: Cut?, cue: Cue) -> Keeper {
-        let person = who
+        // A kept photo is what earns a performer their number.
+        let person = cut == nil ? who : billing.bill(acts.current)
         var keeper = Keeper(index: index, score: cut.map { shot.score($0) } ?? 0, who: person, cut: cut, cue: cue,
                             prefix: Roster.label(person), suffix: cut?.rawValue)
         if let face = shot.face {

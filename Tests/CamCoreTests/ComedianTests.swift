@@ -210,6 +210,20 @@ import Testing
                     who: who, cut: cut, cue: hand ? .hand : .steady)
     }
 
+    @Test func aNumberComesWithTheFirstKeptPhoto() {
+        var billing = Billing()
+        // Act 1 set up the phone and got no photo; act 2 is the first performer.
+        #expect(billing.number(of: 1) == nil)
+        #expect(billing.bill(2) == 1)
+        #expect(billing.bill(2) == 1)
+        #expect(billing.bill(1) == 2)
+        #expect(billing.number(of: 2) == 1)
+        #expect(billing.bill(nil) == nil)
+        #expect(billing.count == 2)
+        var later = Billing(before: 3)
+        #expect(later.bill(1) == 4)
+    }
+
     @Test func namesSayWhoWhenAndWhich() {
         #expect(Roster.label(2) == "comedian-02")
         #expect(Roster.label(12) == "comedian-12")

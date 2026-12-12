@@ -28,7 +28,7 @@ The first screen offers **Crowd** and **Comedian** and says where the phone goes
 
 It takes photos when the crowd laughs, on a big gesture, and every 20 seconds in between, but only while somebody stands on the stage and no music plays. Of each performer it keeps the best four close pictures (chest and face) and four wide ones (whole body), from different moments. Both are cut from the same photo.
 
-Performers are told apart by what they wear and named in the order they appear: `comedian-01_211432-123_close`. The host keeps one number all night. Two people in the same shirt share a number. Real names come later, with the Stage Timer.
+Performers are told apart by what they wear and numbered in the order of their first kept photo: `comedian-01_211432-123_close`. The host keeps one number all night. Two people in the same shirt share a number. Real names come later, with the Stage Timer.
 
 Both numbers (how many of each, how often in between) are under the gear, Comedian mode. A tap on the picture during the show marks the stage again.
 

@@ -1,5 +1,30 @@
 import Foundation
 
+/// Gives performers their numbers. A person gets one with their first
+/// kept photo, not when first seen: whoever sets up the phone or walks
+/// across the stage leaves no gap in the numbers.
+public struct Billing: Sendable {
+    /// Added to every number when a show is carried on.
+    public var before: Int
+    private var given: [Int: Int] = [:]
+
+    public init(before: Int = 0) { self.before = before }
+
+    public var count: Int { given.count }
+
+    /// The number of an act that has one.
+    public func number(of act: Int?) -> Int? { act.flatMap { given[$0] } }
+
+    /// The number of an act, given now if it had none.
+    public mutating func bill(_ act: Int?) -> Int? {
+        guard let act else { return nil }
+        if let number = given[act] { return number }
+        let number = before + given.count + 1
+        given[act] = number
+        return number
+    }
+}
+
 /// Keeps a comedian show small: of every performer the best few close
 /// pictures and the best few wide ones, from different moments.
 public enum Roster {

@@ -265,6 +265,7 @@ Round 6 (11 Dec, evening), Harry: "If a show folder is created but contains no i
 - C99: `scripts/selftest.sh comedian`: "8 looks, Stage empty, zoom 1.0" in about 3 s, longest stall 26 ms, Stop after 12 ms, no stall after it.
 - C100: the earlier tests pass; `scripts/selftest.sh`: Stop after 11 ms, longest stall 190 ms; xcodebuild BUILD SUCCEEDED with no warning from our code.
 - C101 to C106: not seen. The tour shows no live picture and the phone lay on a desk.
+- 12 Dec 13:00, Harry's first home test (30 s, daylight, phone upright, no stage mark), show folder copied from the phone and read: one photo, on the 20 s line, upright, 3024 by 4032, face box and close frame on the person (so the turn between sensor and upright picture holds for capture), zoom went 1, 1.3, 2.7, close cut 1,164 px tall. Faults found: the only person was named comedian-02; the wide cut was dropped (score 0.14 under the floor of 0.15, close 0.18). Fixed in 0.8.1: numbers come with the first kept photo (`Billing`), clothing is not read for 1.5 s after a zoom move, floor 0.08, burst log carries `act` and `acts`. `camlab stage` on that photo gives the same scores; both cuts read by eye. Why a second act was counted is not known (the log had no act line). C101 to C105 stay open: the live frame, a gesture photo and two people are not seen.
 
 ## Remaining Work
 

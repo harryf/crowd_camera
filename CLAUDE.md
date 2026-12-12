@@ -37,7 +37,7 @@ Harry has no paid Apple developer account. The app is signed with his free Apple
 ## Commands
 
 ```sh
-scripts/test.sh                                   # tests (113)
+scripts/test.sh                                   # tests (114)
 swift run camlab listen <audio> --csv out.csv   # laughs the phone would hear
 swift run camlab auto out.csv [--scale 0.6]     # replay the automatic level
 swift run camlab replay lab-out/corpus/*.csv --quiet   # automatic level and music gate over many recordings
@@ -94,6 +94,8 @@ I can run the tests, the lab, an iOS compile, an install and a launch (`xcrun de
 - Ad results: `bun script/meta-insights.ts --days 90` in `~/Code/personal/inyourfacecomedy` (read only) writes `script/meta-out/insights-<date>.json`; ad pictures are in `meta-ads/creative/bank/<set>/<id>-post.png`, their photos named in `meta-ads/bank/*.yml`.
 
 ## State on 12 December 2026
+
+Version 0.8.1 follows Harry's first home test (30 s, one photo, upright and framed right): a performer's number comes with their first kept photo (`Billing`; his only photo was named comedian-02), clothing is not read for 1.5 s after the zoom moves, the floor is 0.08 so a calm standing shot keeps its wide cut too, and the burst log carries `act` and `acts`. Why a second act was counted in that test is not known. His test show is in `lab-out/phone/`.
 
 Version 0.8.0 adds comedian mode, first version, and the choice of mode on the first screen. Harry will try it at home in daylight first, on the 15 Pro Max; the 18 Pro comes later. Logic tested on the Mac (113 tests), `camlab stage` run on frames of his 28 Nov set (finds him, not the front row), tour pictures read, self-test on the phone in both modes (three looks a second, Stop in 12 ms). Nothing of it has been seen with a person in front of the phone: `ISA.md` C101 to C106. Known gaps: no look back before a laugh, no act-out strips, no timer names, the wide cut and the close cut share one photo so a close cut from far away is soft, and the stage mark is forgotten when the phone is moved to a new place.
 

@@ -290,7 +290,7 @@
 <h3>What a photo is worth</h3>
 <p><code>StageScorer</code> measures the kept-size photo: the body box, the face (landmarks, Apple's capture quality, how far the head is turned), the mouth and the pose. The <b>close score</b> is the face seen whole and facing the lens, times a lively mouth, times sharpness: a close cut under about 450 pixels high is mush and one over 1,100 is fine. The <b>wide score</b> is the whole body inside the photo, the face seen, and above all the pose's energy. From each burst the best close and the best wide photo are kept, the cut this performer has fewer of first. Both cuts are 4 to 5 upright: close is 3.6 face heights with air over the head, wide is the body plus a quarter.</p>
 <h3>Who is who</h3>
-<p>The lineup is not known to the app yet (the Stage Timer link comes later), so performers are numbered in the order they first appear: <code>comedian-01</code>, <code>comedian-02</code>. <code>Wear</code> reads the colours of the chest (eight colours round the wheel and four greys) and <code>Acts</code> weighs two seconds of looks: under half overlap with the current person it is somebody else, and over 0.7 overlap with somebody seen before it is that person again, so the host keeps one number all night. This is clothing, not faces, it says nothing about who somebody is, and it is not kept after the show. Two performers in the same black shirt will share a number.</p>
+<p>The lineup is not known to the app yet (the Stage Timer link comes later), so performers are numbered in the order of their first kept photo (<code>Billing</code>): <code>comedian-01</code>, <code>comedian-02</code>. Whoever sets up the phone or walks across the stage gets no number. Clothing is not read for a second and a half after the zoom moves. <code>Wear</code> reads the colours of the chest (eight colours round the wheel and four greys) and <code>Acts</code> weighs two seconds of looks: under half overlap with the current person it is somebody else, and over 0.7 overlap with somebody seen before it is that person again, so the host keeps one number all night. This is clothing, not faces, it says nothing about who somebody is, and it is not kept after the show. Two performers in the same black shirt will share a number.</p>
 <p>Photos are named by who, when and which cut: <code>comedian-02_211432-123_close</code>, and shared with the date in front. <code>Roster</code> keeps of each performer the best four close and four wide (a setting), and of two photos less than 12 seconds apart only the better one, so the keepers are different moments.</p>
 <h3>Checked against</h3>
 <p>Tests with made-up boxes, joints, shirts and photos. The lab command <code>camlab stage</code> on 14 frames of a real set filmed on a phone from the audience: without a mark it first chose a head in the front row; with the face rule it found a person with a face in 10 of 14. Four of the results were read by eye: three were the comedian, and one of the faceless four was the front row again (the comedian had turned away). On the phone the self-test showed three looks a second and no stalled screen. Not checked: everything on a real stage, including whether the frame on the screen sits on the person.</p>
@@ -300,7 +300,7 @@
   <li><code>StageFraming.fill</code> (0.62): lower if raised arms are cut off, higher if close cuts are soft.</li>
   <li><code>GestureCue.on</code> (0.55) and the ramps in <code>Pose</code>: from the <code>energy</code> lists in the log's burst lines.</li>
   <li><code>Acts.same</code> (0.7) and <code>other</code> (0.5): from the <code>like</code> value in the log if one performer gets two numbers or two share one.</li>
-  <li><code>floor</code> (0.15) in <code>ComedianDirector</code> and the 450 to 1,100 pixel ramp in <code>StageShot</code>.</li>
+  <li><code>floor</code> (0.08) in <code>ComedianDirector</code>, low on purpose: it only stops pictures without a face, the allowance does the choosing, and the 450 to 1,100 pixel ramp in <code>StageShot</code>.</li>
   <li>The shutter cap, 1/120 s in this mode: slower if stage light proves too weak for the long lens.</li>
 </ul>
 
@@ -474,7 +474,7 @@ scripts/test.sh                                      # 56 tests</code></pre>
 </main>
 
 <footer>
-  <p>Comedy Cam 0.8.0, December 2026. Source: <a href="https://github.com/harryf/comedy_cam">github.com/harryf/comedy_cam</a>. How it looks: <a href="https://github.com/harryf/comedy_cam/blob/main/DESIGN.md">DESIGN.md</a>. Audience members are told when they buy tickets that photos may be taken, and photos are deleted on request.</p>
+  <p>Comedy Cam 0.8.1, December 2026. Source: <a href="https://github.com/harryf/comedy_cam">github.com/harryf/comedy_cam</a>. How it looks: <a href="https://github.com/harryf/comedy_cam/blob/main/DESIGN.md">DESIGN.md</a>. Audience members are told when they buy tickets that photos may be taken, and photos are deleted on request.</p>
 </footer>
 
 </body>
