@@ -287,6 +287,39 @@ final class Camera: NSObject, @unchecked Sendable, AVCaptureVideoDataOutputSampl
         }
     }
 
+    /// What this phone's camera offers and what the app has set, for the
+    /// self-test: a new phone may have lenses and controls we do not use.
+    func gear() async -> [String] {
+        await onQueue { [self] in
+            guard let device else { return ["no camera open"] }
+            func two(_ x: Double) -> String { "\((x * 100).rounded() / 100)" }
+            var lines: [String] = []
+            let format = device.activeFormat
+            let size = CMVideoFormatDescriptionGetDimensions(format.formatDescription)
+            lines.append("device \(device.deviceType.rawValue), base \(two(Double(Self.base(device)))), zoom \(two(Double(device.minAvailableVideoZoomFactor))) to \(two(Double(device.maxAvailableVideoZoomFactor))), now \(two(Double(device.videoZoomFactor))), lens switches at \(device.virtualDeviceSwitchOverVideoZoomFactors.map { two(Double(truncating: $0)) })")
+            for lens in device.constituentDevices {
+                let widest = lens.formats.flatMap { $0.supportedMaxPhotoDimensions }.map { Int($0.width) }.max() ?? 0
+                var line = "lens \(lens.deviceType.rawValue): f/\(two(Double(lens.lensAperture))), photos up to \(widest) px wide"
+                if #available(iOS 27.0, *) {
+                    let stops = Set(lens.formats.flatMap { [$0.minLensAperture, $0.maxLensAperture] }).sorted()
+                    line += ", aperture range \(stops.map { two(Double($0)) })"
+                }
+                lines.append(line)
+            }
+            lines.append("format \(size.width)x\(size.height), photo widths \(format.supportedMaxPhotoDimensions.map { Int($0.width) }), in use \(output.maxPhotoDimensions.width), ISO \(Int(format.minISO)) to \(Int(format.maxISO)), shutter \(two(format.minExposureDuration.seconds * 1000)) to \(two(format.maxExposureDuration.seconds * 1000)) ms, longest set \(two(device.activeMaxExposureDuration.seconds * 1000)) ms")
+            lines.append("now: lens in use \(device.activePrimaryConstituent?.deviceType.rawValue ?? "?"), f/\(two(Double(device.lensAperture))), ISO \(Int(device.iso)), shutter \(two(device.exposureDuration.seconds * 1000)) ms")
+            if #available(iOS 27.0, *) {
+                lines.append("aperture: format \(two(Double(format.minLensAperture))) to \(two(Double(format.maxLensAperture))), default \(two(Double(format.defaultLensAperture))), moved by the system \(device.automaticallyAdjustsLensAperture)")
+                lines.append("exposure signals: offered \(device.supportedExposureSignals.map(\.rawValue).sorted()), on \(device.enabledExposureSignals.map(\.rawValue).sorted()), active \(device.activeExposureSignals.map(\.rawValue).sorted()), chosen by the system \(device.automaticallyEnablesExposureSignals)")
+            } else {
+                lines.append("aperture: this iOS has no aperture control")
+            }
+            lines.append("photo output: zero shutter lag \(output.isZeroShutterLagSupported)/\(output.isZeroShutterLagEnabled), responsive \(output.isResponsiveCaptureSupported)/\(output.isResponsiveCaptureEnabled), fast capture \(output.isFastCapturePrioritizationSupported)/\(output.isFastCapturePrioritizationEnabled), deferred \(output.isAutoDeferredPhotoDeliverySupported)/\(output.isAutoDeferredPhotoDeliveryEnabled), quality up to \(output.maxPhotoQualityPrioritization.rawValue)")
+            lines.append("focus: face driven \(device.isFaceDrivenAutoFocusEnabled), exposure face driven \(device.isFaceDrivenAutoExposureEnabled), low light boost \(device.isLowLightBoostSupported)")
+            return lines
+        }
+    }
+
     /// The room's light as the camera sees it now.
     var light: (iso: Double, shutter: Double) {
         guard let device else { return (0, 0) }

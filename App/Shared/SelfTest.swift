@@ -39,6 +39,9 @@ enum SelfTest {
         say("motion: \(show.motionWord)")
         say("stage: \(show.sightWord)")
         say("notes: \(notes(show))")
+        say("phone: \(Build.facts)")
+        for line in await show.camera.gear() { say("gear: \(line)") }
+        say("zoom stops offered: \(Camera.zoomStops())")
         // How long one photo takes, both ways of asking.
         for quick in [false, true, false, true] {
             var times: [Int] = []
