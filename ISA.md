@@ -1,6 +1,6 @@
 ---
 phase: climbing
-progress: 85/142
+progress: 86/144
 task: iPhone app photographing comedy shows: the laughing audience (built), the comedian (next)
 slug: crowd-camera
 project: crowd-camera
@@ -178,6 +178,8 @@ Round 6 (11 Dec, evening), Harry: "If a show folder is created but contains no i
 - [x] C132: A comedian burst asks the camera for speed. Probe: self-test on the phone, quick photos about 100 ms against 400 to 800 ms.
 - [ ] C133: On the phone a comedian burst comes at about three photos a second and the photos are good enough. Probe: `took_ms` in a pulled show, eyes.
 - [ ] C134: The zoom steps out within about a second when the performer nears an edge. Probe: pull, `zoom` lines against the boxes.
+- [ ] C135: After Aim then Start the screen shows the count over the live picture, then "Starting", then the show, and never the first screen. Probe: Harry's eyes.
+- [x] C136: Between the count and the show the phase is never idle. Probe: `scripts/selftest.sh comedian aim` on the phone, 12 Dec 14:50: countdown, opening, framing.
 - [x] C131: Closed eyes are no expression and halve a calm close cut. Probe: `MienTests`, `StageShotTests`; the blink photo of the third test reads eye 0.11.
 - [x] A6: A mode that is not built can be neither chosen nor started. Probe: `Mode.ready` test; rg for a mode picker in `App/`.
 - [x] A4: Anti: the app only reads the calendar. It never writes, changes or deletes an event. Probe: rg for writes on the event store.

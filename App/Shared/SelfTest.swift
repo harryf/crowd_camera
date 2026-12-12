@@ -16,6 +16,22 @@ enum SelfTest {
         let usual = show.mode
         if CommandLine.arguments.contains("comedian") { show.mode = .comedian }
         if CommandLine.arguments.contains("crowd") { show.mode = .crowd }
+        // `-selftest comedian aim`: aim first, then Start with the usual
+        // count, the way a hand does it. Prints what the screen is in.
+        if CommandLine.arguments.contains("aim") {
+            await show.aim()
+            try? await Task.sleep(for: .seconds(2))
+            say("aiming \(show.aiming), phase \(show.phase), note '\(show.note)'")
+            Task { await show.start() }
+            for step in 0..<28 {
+                try? await Task.sleep(for: .milliseconds(500))
+                say("\(Double(step + 1) / 2) s after Start: phase \(show.phase), aiming \(show.aiming), count \(show.count), note '\(show.note)', word '\(show.word)', \(show.motionWord)")
+            }
+            await show.stop()
+            show.mode = usual
+            say("done")
+            exit(0)
+        }
         say("start, \(show.mode.rawValue) mode")
         Task { await show.start(wait: 0) }
         try? await Task.sleep(for: .seconds(4))

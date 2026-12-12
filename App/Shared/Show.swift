@@ -8,7 +8,7 @@ import UIKit
 /// is asked of the mode's `Director`.
 @MainActor
 final class Show: ObservableObject {
-    enum Phase { case idle, countdown, framing, running, paused, stopping }
+    enum Phase { case idle, countdown, opening, framing, running, paused, stopping }
 
     @Published var phase = Phase.idle
     @Published var level = 0.0
@@ -123,7 +123,6 @@ final class Show: ObservableObject {
     /// `wait`: seconds to count down first; nil takes the setting.
     func start(wait: Int? = nil) async {
         guard phase == .idle else { return }
-        endAim()
         note = ""
         word = ""
         guard await Camera.allowed() else { note = "Camera access is off. Settings, IYF Cam."; return }
@@ -134,7 +133,13 @@ final class Show: ObservableObject {
         mover.start { [weak self] sample in Task { @MainActor in self?.felt(sample) } }
         // Time to put the phone in its place. Nothing is opened and no
         // folder is made until the count is over.
+        // After aiming the picture stays on under the count, so Start never
+        // looks like a step back to the first screen.
         guard await countDown(Countdown.clamp(wait ?? countdown)) else { return }
+        // Camera and microphone take up to a second to open. The screen
+        // says so and Start cannot be tapped a second time meanwhile.
+        phase = .opening
+        endAim()
         // A show from the calendar goes on in its own folder if it was
         // started before; laughs and seats count on from there.
         director = Directors.make(Mode.ready(mode))
@@ -156,6 +161,7 @@ final class Show: ObservableObject {
             if show.photos.isEmpty { store.delete(show) }
             record = nil; showTitle = ""
             mover.stop()
+            phase = .idle
             return
         }
 
@@ -241,7 +247,8 @@ final class Show: ObservableObject {
         director.reset(after: show.photos)
         if movedInPause { nextPosition() }
         movedInPause = false
-        guard await open() else { return }
+        phase = .opening
+        guard await open() else { phase = .paused; return }
         store.log(show, "resume", ["battery": battery, "line": trigger.on, "position": position])
         logSettings(show)
         frame()
@@ -256,14 +263,14 @@ final class Show: ObservableObject {
                 phase = .idle
                 mover.stop()
                 moving = false
-                UIApplication.shared.isIdleTimerDisabled = false
+                UIApplication.shared.isIdleTimerDisabled = aiming
                 word = "Start called off."
             } else {
                 phase = .paused
             }
             return
         }
-        guard phase != .idle, phase != .stopping, var show = record else { return }
+        guard phase != .idle, phase != .stopping, phase != .opening, var show = record else { return }
         let wasPaused = phase == .paused
         // The screen answers at once; the last burst may still be judged.
         phase = .stopping

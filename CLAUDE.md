@@ -47,7 +47,7 @@ swift run camlab stage <photo>... [--out dir] [--mark x,y]   # comedian mode: wh
 scripts/pull.sh [show id | --list]                # phone unlocked: copy shows into lab-out/shows (photos, log, readings, small pictures)
 swift run camlab learn lab-out/shows/*          # per show: photos by trigger and their fate, passed over, near misses, score against the verdicts
 scripts/install.sh                                # build, sign, install on the plugged in iPhone
-scripts/selftest.sh [comedian|crowd]              # phone unlocked: start a show, stop at 4 s, print stop time, screen stalls and what was written for learning
+scripts/selftest.sh [comedian|crowd] [aim]              # phone unlocked: start a show, stop at 4 s, print stop time, screen stalls and what was written for learning
 scripts/icon.sh <logo.png>                        # draw the app icon again from the round logo, 1000 px or more (ImageMagick)
 scripts/tour.sh [folder]                          # phone unlocked: a picture of every screen with made-up shows, copied to lab-out/tour
 
@@ -98,6 +98,8 @@ I can run the tests, the lab, an iOS compile, an install and a launch (`xcrun de
 - Ad results: `bun script/meta-insights.ts --days 90` in `~/Code/personal/inyourfacecomedy` (read only) writes `script/meta-out/insights-<date>.json`; ad pictures are in `meta-ads/creative/bank/<set>/<id>-post.png`, their photos named in `meta-ads/bank/*.yml`.
 
 ## State on 12 December 2026
+
+Version 0.9.4 follows Harry's finding that Aim then Start "went back" to the first screen. `scripts/selftest.sh comedian aim` (new: aims, taps Start with the usual count, prints the phase every half second) showed it: after the count the phase fell back to idle for up to a second while camera and microphone opened, so the first screen with a live Start button showed. New: `Phase.opening` ("Starting", buttons wait, Stop ignored) between the count and the show, also on Resume; after aiming the camera stays on under the count. Seen in the self-test's phases, not on the screen (`ISA.md` C135).
 
 Version 0.9.3 follows the fourth home test (24 s; the face cue fired on a raised fist and an open mouth and kept the right frames; a burst still took 0.8 s a photo at 12 megapixels; the zoom did not step out in time when Harry walked to the edge). New: `Camera.shoot(quick:)` and `Director.quickBursts` (comedian bursts ask for `.speed`), the zoom steps out on the last second of looks and during a burst. The self-test now times photos both ways: on the phone in daylight balanced 400 to 800 ms, quick about 100 ms. Crowd mode stays on balanced, so its bursts are about one photo a second, not three; whether quick photos are good enough in a dark room is not known. Not seen with a person: `ISA.md` C132, C128 to C130.
 

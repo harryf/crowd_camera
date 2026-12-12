@@ -90,6 +90,7 @@ struct ShowView: View {
             if show.stage == nil { return ("Tap the stage: banner, mic stand or back wall", .loud) }
             return ("Stage marked. \(show.stageWord.isEmpty ? "Looking" : show.stageWord). Then Start.", .good)
         case .countdown: return ("Put the phone in place. It starts once it stands still.", .loud)
+        case .opening: return ("Starting", .wait)
         case .framing: return show.moving ? ("Moved, waiting", .wait) : (Mode.ready(show.mode).finding, .wait)
         case .paused: return ("Paused", .quiet)
         case .stopping: return ("Stopping", .quiet)
@@ -113,14 +114,14 @@ struct ShowView: View {
                     HStack(spacing: Brand.gap) { laughChip; factChips }
                     HStack(spacing: Brand.gap) { factChips }
                 }
-            } else if show.aiming {
+            } else if show.aiming, show.phase == .idle {
                 zoomMenu
             }
             Spacer(minLength: 0)
             if show.phase == .running || show.phase == .framing {
                 RoundIcon(icon: "camera.fill", label: "Take a photo now") { show.shootNow() }
             }
-            if show.aiming {
+            if show.aiming, show.phase == .idle {
                 RoundIcon(icon: "xmark", label: "Stop aiming") { show.endAim() }
             }
             RoundIcon(icon: "photo.stack", label: "Shows and photos") { showsOpen = true }
@@ -281,7 +282,7 @@ struct ShowView: View {
                           on: show.phase == .running || show.phase == .framing) { show.pause() }
             }
             BigButton(title: "Stop", icon: "stop.fill", kind: .danger,
-                      on: show.active && show.phase != .stopping) { Task { await show.stop() } }
+                      on: show.active && show.phase != .stopping && show.phase != .opening) { Task { await show.stop() } }
         }
     }
 
