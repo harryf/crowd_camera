@@ -2,7 +2,7 @@
 
 An iPhone app for IN YOUR FACE Comedy shows, called Crowd Camera until 12 December 2026. It has two modes. Crowd mode is built: the phone stands by the stage facing the crowd, hears laughter, shoots a burst per laugh and keeps the photos with the best laughing faces. After the show the photos get a look and are sent to the Mac in one go; a copy into a Photos album is optional. A show can take its name from a calendar event. The photos are for the website's moments and for Meta ads. Comedian mode (a second phone facing the stage) is named in the code and not built; Harry's ideas for it come next, and `PLAN.md` (local only) has the wider plan.
 
-The folder, the GitHub repo (`harryf/crowd_camera`) and the bundle id (`ch.inyourfacecomedy.crowdcamera`) still carry the old name. The bundle id stays so the app on the phone keeps its shows and settings.
+The GitHub repo is `harryf/comedy_cam` (renamed 12 December 2026). The folder on the Mac (`crowd_camera`) and the bundle id (`ch.inyourfacecomedy.crowdcamera`) still carry the old name. The bundle id stays so the app on the phone keeps its shows and settings.
 
 Harry has no paid Apple developer account. The app is signed with his free Apple ID and stops opening after 7 days; `scripts/install.sh` renews it.
 
@@ -12,7 +12,7 @@ Harry has no paid Apple developer account. The app is signed with his free Apple
 |---|---|
 | What done means, open claims, decisions and why | `ISA.md` |
 | How to use the app at a show | `README.md` |
-| How each algorithm works and what to tune | `docs/index.html` (live at https://harryf.github.io/crowd_camera/) |
+| How each algorithm works and what to tune | `docs/index.html` (live at https://harryf.github.io/comedy_cam/) |
 | How the app looks: colours, type, parts, screen layouts | `DESIGN.md`, code in `App/Shared/Design.swift` |
 
 ## Layout

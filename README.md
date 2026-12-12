@@ -1,6 +1,6 @@
 # Comedy Cam
 
-An iPhone app for IN YOUR FACE shows, with two modes. Crowd mode photographs the audience and is what this page describes. Comedian mode, for a second phone facing the stage, is planned and not built. Until December 2026 the app was called Crowd Camera, and the repo still is.
+An iPhone app for IN YOUR FACE shows, with two modes. Crowd mode photographs the audience and is what this page describes. Comedian mode, for a second phone facing the stage, is planned and not built. Until December 2026 the app was called Crowd Camera.
 
 In crowd mode the phone stands by the stage and faces the crowd. It listens for laughter, takes a burst of photos during each laugh, and keeps the ones with the best laughing faces. After the show you give them a look and send them to the Mac by AirDrop. They only go into the phone's Photos if you ask.
 
@@ -71,4 +71,4 @@ Each show is also a folder in the Files app (On My iPhone, Comedy Cam) with the 
 
 `Sources/CamCore` holds the logic and runs on both Mac and phone: `RoomSound` (Apple's sound classifier reduced to laugh, cheer, speech), `LaughTrigger` (start and end of a laugh), `FaceScorer` (Apple Vision lip landmarks: mouth opening and width per face), `BurstPicker` (which shots to keep), `AutoLevel` (learns the room), `MusicGate` (no photos during music), `Seats` and `Variety` (not the same people every time), `Framing` (zoom to fit the crowd), `LookEngine` (crop, look, labels), `ShowName` (which calendar event a show belongs to, and its folder name) and `ShowRecord` (a show's index and its photo limit). `App/` is the phone side: `Camera`, `Listener`, `ShowStore`, `Locator`, `Diary` (reads the chosen calendar), `PhotoAlbum`, `Handover` (sharing and Photos), `Show` (the glue) and the screens. The Xcode project compiles both folders as they are; a new Swift file needs no project edit.
 
-How each algorithm works, which iOS frameworks it uses and what to tune: https://harryf.github.io/crowd_camera/ (source `docs/index.html`). Notes for developing with Claude Code are in `CLAUDE.md`. Claims and evidence are in `ISA.md`.
+How each algorithm works, which iOS frameworks it uses and what to tune: https://harryf.github.io/comedy_cam/ (source `docs/index.html`). Notes for developing with Claude Code are in `CLAUDE.md`. Claims and evidence are in `ISA.md`.

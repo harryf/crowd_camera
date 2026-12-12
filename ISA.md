@@ -80,8 +80,8 @@ Round 6 (11 Dec, evening), Harry: "If a show folder is created but contains no i
 - [ ] Antecedent C35: Photos finished with Club read as a night at a comedy club to Harry, not as a photo shoot (after: C29).
 - [x] A2: Anti: nothing is deleted from the Photos library without iOS asking Harry first.
 - [x] C36: `CLAUDE.md` tells a new session the layout, commands, rules and state.
-- [x] C37: The repo is public at github.com/harryf/crowd_camera with main pushed.
-- [x] C38: https://harryf.github.io/crowd_camera/ explains the app and each algorithm, names the iOS frameworks, says what to tune, and every code link resolves.
+- [x] C37: The repo is public at github.com/harryf/comedy_cam with main pushed.
+- [x] C38: https://harryf.github.io/comedy_cam/ explains the app and each algorithm, names the iOS frameworks, says what to tune, and every code link resolves.
 - [x] C39: The lab replays the listener (automatic line, music gate) over Harry's phone recordings since October 2025 and reports laughs per recording. Probe: `camlab replay lab-out/corpus/*.csv`.
 - [x] C40: No laugh starts during walk-on or break music, nor after it until somebody talks. Probe: replay over the recordings, test `realWalkOnMusicIsHeldBackAndTheSetIsNot`.
 - [x] C41: The music gate costs under 1% of the laughs outside music. Probe: replay, held back after the first two minutes.
